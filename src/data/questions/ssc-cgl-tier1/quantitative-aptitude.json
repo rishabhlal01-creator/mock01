@@ -1,0 +1,57 @@
+[
+  {
+    "id": "cgl1-qa-001",
+    "section": "quantitative-aptitude",
+    "topic": "Percentage",
+    "question": "A number is increased by 20% and the result is then decreased by 20%. What is the net change in the number?",
+    "options": ["No change", "4% decrease", "4% increase", "2% decrease"],
+    "answer": 1,
+    "explanation": "Multiply the changes: 1.20 × 0.80 = 0.96. The number ends at 96% of its starting value, a 4% decrease. Shortcut: a + b + ab/100 = 20 − 20 − 400/100 = −4%.",
+    "difficulty": "easy",
+    "source": "AI-generated"
+  },
+  {
+    "id": "cgl1-qa-002",
+    "section": "quantitative-aptitude",
+    "topic": "Profit and Loss",
+    "question": "A shopkeeper buys an article for ₹800 and sells it for ₹920. What is the profit percentage?",
+    "options": ["12%", "13.5%", "15%", "18%"],
+    "answer": 2,
+    "explanation": "Profit = 920 − 800 = ₹120. Profit % = 120 ÷ 800 × 100 = 15%.",
+    "difficulty": "easy",
+    "source": "AI-generated"
+  },
+  {
+    "id": "cgl1-qa-003",
+    "section": "quantitative-aptitude",
+    "topic": "Time and Work",
+    "question": "A can finish a piece of work in 12 days and B can finish it in 18 days. Working together, in how many days will they finish it?",
+    "options": ["6 days", "7.5 days", "15 days", "7.2 days"],
+    "answer": 3,
+    "explanation": "Together they do 1/12 + 1/18 = 3/36 + 2/36 = 5/36 of the work per day, so they need 36 ÷ 5 = 7.2 days.",
+    "difficulty": "medium",
+    "source": "AI-generated"
+  },
+  {
+    "id": "cgl1-qa-004",
+    "section": "quantitative-aptitude",
+    "topic": "Compound Interest",
+    "question": "What is the compound interest on ₹10,000 at 10% per annum for 2 years, compounded annually?",
+    "options": ["₹2,100", "₹2,000", "₹2,200", "₹2,210"],
+    "answer": 0,
+    "explanation": "Amount = 10,000 × (1.1)² = 10,000 × 1.21 = ₹12,100. Compound interest = 12,100 − 10,000 = ₹2,100.",
+    "difficulty": "easy",
+    "source": "AI-generated"
+  },
+  {
+    "id": "cgl1-qa-005",
+    "section": "quantitative-aptitude",
+    "topic": "Algebra",
+    "question": "If x + 1/x = 5, what is the value of x² + 1/x²?",
+    "options": ["25", "27", "23", "21"],
+    "answer": 2,
+    "explanation": "Square both sides: (x + 1/x)² = x² + 2 + 1/x² = 25. So x² + 1/x² = 25 − 2 = 23.",
+    "difficulty": "medium",
+    "source": "AI-generated"
+  }
+]

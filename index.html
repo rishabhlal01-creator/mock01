@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Free, open-source mock tests that show you what to study next." />
+    <meta name="theme-color" content="#3b4238" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Mock Test</title>
+    <meta name="claude:search" content="A free mock test app for exam practice, starting with the SSC CGL Tier 1 pattern. A student answers timed multiple-choice questions section by section, with a question palette, mark for review and a score at the end. Calm glass interface in sage green or warm sand, with cream and amber buttons, similar to an online computer-based test." />
+    <script>
+      // Set the theme before first paint: the student's choice, else the device setting.
+      // Dark is the Sage look, light is Sand.
+      var t;
+      try {
+        t = localStorage.getItem('theme');
+      } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+      if (t === 'light') document.querySelector('meta[name=theme-color]').content = '#dfd4c6';
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

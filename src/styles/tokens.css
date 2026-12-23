@@ -1,0 +1,201 @@
+/*
+ * Design tokens: the only place raw colour, type, spacing, radius,
+ * elevation and motion values live. Components use them through the
+ * Tailwind theme in index.css, never directly as hex or px values.
+ *
+ * The look: glass panes with thin lit edges, in soft window light.
+ *   dark  = Sage: muted green, cream buttons, gold highlights (the default)
+ *   light = Sand: warm sand and taupe, amber buttons
+ *
+ * Two rules keep it readable and fast:
+ *   - tests/contrast.test.ts checks text on every surface over the
+ *     strongest point of the backdrop (WCAG AA), so write colours as hex,
+ *     with alpha as the last two digits;
+ *   - only layers that content scrolls under (`glass-float`) use real blur.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Backdrop */
+  --c-canvas: #dfd4c6;
+  --c-wash-1: #f6efe5;          /* the beam of light */
+  --c-wash-2: #d9ccbb;          /* bottom of the page */
+  --c-wash-3: #e6d2bd;          /* warm glow */
+  --c-leaf: #a58d722e;          /* leaf shadows */
+
+  /* Glass */
+  --c-surface: #ffffff80;         /* cards, options */
+  --c-surface-subtle: #7a5a3a14;  /* wells, hover, quiet fills */
+  --c-surface-sunken: #7a5a3a30;  /* tracks, skeletons */
+  --c-overlay: #f4ece1e0;         /* floating bars, dialogs (blurred) */
+  --c-overlay-art: #f6eee4c7;     /* glass panes on top of artwork */
+  --c-art-extreme: #4d3c2e;       /* darkest the blurred artwork gets */
+  --c-solid: #fcf9f4;             /* where see-through would confuse */
+  --c-edge-hi: #ffffffff;         /* lit edge: brightest corner */
+  --c-edge-lo: #ffffff66;         /* lit edge: far side */
+  --c-border: #5a412926;
+  --c-border-strong: #75634f;     /* outlines that must be seen (3:1) */
+
+  --c-text: #2a2019;
+  --c-text-muted: #43362b;
+  --c-text-subtle: #4a3c30;
+
+  /* Highlight: amber */
+  --c-accent: #683a12;          /* text, icons, outlines */
+  --c-accent-solid: #935424;    /* selected chips, progress */
+  --c-on-accent: #ffffff;
+  --c-accent-subtle: #f3dfc4;
+  --c-focus: #683a12;
+
+  /* Buttons */
+  --c-primary: #935424;
+  --c-primary-hover: #82491c;
+  --c-on-primary: #ffffff;
+  --c-secondary: #fffdfae6;
+
+  /* Status, always paired with an icon or word */
+  --c-success: #2c5a33;
+  --c-success-subtle: #dbe8d2;
+  --c-danger: #8f2d1d;
+  --c-danger-subtle: #f6dcd2;
+  --c-warning: #6a4000;
+  --c-warning-subtle: #f7e2b6;
+  --c-on-status: #ffffff;       /* icons on solid status colours */
+
+  --c-scrim: #3a2c2059;
+
+  /* Elevation: soft, warm shadows */
+  --e-0: 0 1px 2px #4a35201a;
+  --e-1: 0 1px 2px #4a35200d, 0 16px 40px -20px #4a352040;
+  --e-2: 0 2px 4px #4a35200d, 0 20px 44px -16px #4a35204d;
+  --e-3: 0 32px 80px -16px #3a2c2080;
+  --e-well: inset 0 1px 2px #4a352026;
+  --e-glow: 0 10px 24px -10px #995a28a6;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-canvas: #3b4238;
+  --c-wash-1: #4b4d3d;
+  --c-wash-2: #282d26;
+  --c-wash-3: #434337;
+  --c-leaf: #1b20199e;
+
+  --c-surface: #ffffff0d;
+  --c-surface-subtle: #ffffff0b;
+  --c-surface-sunken: #ffffff26;
+  --c-overlay: #3a4137e0;
+  --c-overlay-art: #333a30b8;
+  --c-art-extreme: #9a8b72;
+  --c-solid: #424940;
+  --c-edge-hi: #fffbe880;
+  --c-edge-lo: #ffffff1f;
+  --c-border: #ffffff24;
+  --c-border-strong: #b9b9a6;
+
+  --c-text: #fbf9f2;
+  --c-text-muted: #efece1;
+  --c-text-subtle: #e9e6da;
+
+  --c-accent: #f6e3b4;
+  --c-accent-solid: #dfc78f;
+  --c-on-accent: #2b2717;
+  --c-accent-subtle: #5e593f;
+  --c-focus: #f6e3b4;
+
+  --c-primary: #ebe5d2;
+  --c-primary-hover: #fbf7ea;
+  --c-on-primary: #33311f;
+  --c-secondary: #ffffff14;
+
+  --c-success: #cbecc0;
+  --c-success-subtle: #40543c;
+  --c-danger: #ffdbcf;
+  --c-danger-subtle: #663f34;
+  --c-warning: #fde3ab;
+  --c-warning-subtle: #5b4c2a;
+  --c-on-status: #23271f;
+
+  --c-scrim: #12150fa6;
+
+  --e-0: 0 1px 2px #1217104d;
+  --e-1: 0 20px 48px -24px #0e120c99;
+  --e-2: 0 20px 48px -16px #0e120ca6;
+  --e-3: 0 32px 80px -16px #0a0d08d9;
+  --e-well: inset 0 1px 2px #12171059;
+  --e-glow: 0 10px 28px -10px #dfc78f73;
+}
+
+/* Opaque and plain for people who ask for less transparency or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  [data-theme] {
+    --c-wash-1: var(--c-canvas);
+    --c-wash-2: var(--c-canvas);
+    --c-wash-3: var(--c-canvas);
+    --c-leaf: transparent;
+    --c-surface: var(--c-solid);
+    --c-secondary: var(--c-solid);
+    --c-overlay: var(--c-solid);
+    --c-overlay-art: var(--c-solid);
+    --c-border: var(--c-border-strong);
+    --c-edge-hi: var(--c-border-strong);
+    --c-edge-lo: var(--c-border-strong);
+  }
+}
+
+:root {
+  /* Type: Mona Sans, kept light. Line heights sit on the 4 px grid. */
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --t-xs: 0.75rem;   --t-xs-lh: 1rem;       /* 12 / 16 */
+  --t-sm: 0.875rem;  --t-sm-lh: 1.25rem;    /* 14 / 20 */
+  --t-base: 1rem;    --t-base-lh: 1.5rem;   /* 16 / 24 */
+  --t-lg: 1.125rem;  --t-lg-lh: 1.75rem;    /* 18 / 28 */
+  --t-xl: 1.25rem;   --t-xl-lh: 1.75rem;    /* 20 / 28 */
+  --t-2xl: 1.5rem;   --t-2xl-lh: 2rem;      /* 24 / 32 */
+  --t-3xl: 1.875rem; --t-3xl-lh: 2.25rem;   /* 30 / 36 */
+  --t-4xl: 2.25rem;  --t-4xl-lh: 2.75rem;   /* 36 / 44 */
+  --t-5xl: 3.5rem;   --t-5xl-lh: 4rem;      /* 56 / 64: the score */
+
+  --w-light: 300;     /* large headings */
+  --w-regular: 400;
+  --w-medium: 480;    /* labels, buttons */
+  --w-semibold: 560;  /* figures, names in lists */
+
+  /* Spacing: 4 px base unit; use multiples of 2 (8 px) for layout */
+  --space-unit: 0.25rem;
+  --size-touch: 2.75rem; /* 44 px minimum touch target */
+
+  /* Radius: controls are pills, content is softly rounded */
+  --r-xs: 0.375rem;  /* 6 px: keys, legend swatches */
+  --r-sm: 0.625rem;  /* 10 px: palette squares (must not look like circles) */
+  --r-md: 1rem;      /* 16 px: options, inner panels */
+  --r-lg: 1.5rem;    /* 24 px: cards */
+  --r-xl: 2rem;      /* 32 px: sheets, dialogs */
+  --r-full: 9999px;
+
+  /* Blur behind floating glass */
+  --blur-glass: 20px;
+
+  /* Motion: subtle and quick */
+  --m-fast: 120ms;
+  --m-base: 200ms;
+  --m-slow: 320ms;
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* slight overshoot for pops */
+  --m-press-scale: 0.96;  /* buttons shrink this much while pressed */
+  --m-shift: 0.5rem;      /* distance content slides when it enters */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-fast: 0ms;
+    --m-base: 0ms;
+    --m-slow: 0ms;
+  }
+}
