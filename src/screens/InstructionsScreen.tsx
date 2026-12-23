@@ -7,6 +7,7 @@ import { useExamCounts } from '../hooks/useExamCounts';
 import { formatScore } from '../lib/format';
 import { startAttempt } from '../lib/startAttempt';
 import { PaletteLegend } from '../components/test/Palette';
+import { Artwork } from '../components/ui/Artwork';
 import { AppShell, PageHeader } from '../components/ui/AppShell';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -34,7 +35,14 @@ export function InstructionsScreen() {
   if (!exam) {
     return (
       <AppShell>
-        <EmptyState title="Exam not found" action={<Link to="/" className="text-sm font-medium text-accent hover:underline">Go to home</Link>} />
+        <EmptyState
+          title="Exam not found"
+          action={
+            <Link to="/" className="text-sm font-medium text-accent hover:underline">
+              Go to home
+            </Link>
+          }
+        />
       </AppShell>
     );
   }
@@ -54,12 +62,22 @@ export function InstructionsScreen() {
   }
 
   return (
-    <AppShell width="narrow">
-      <PageHeader title={config.name} description="Read these once before you start. The test begins as soon as you press Start." />
+    <AppShell width="narrow" dock={false}>
+      <div className="relative mb-8 h-52 overflow-hidden rounded-xl shadow-e2 glass-edge sm:h-72">
+        <Artwork className="size-full object-[60%_45%] sm:object-[75%_50%]" />
+      </div>
+      <PageHeader
+        kicker="Before you begin"
+        title={config.name}
+        description="Read this once. The test starts as soon as you press Start."
+      />
 
       {error && (
         <Card className="mb-6">
-          <ErrorState title="Couldn't start the test" description={<span className="whitespace-pre-line">{error}</span>} />
+          <ErrorState
+            title="Couldn't start the test"
+            description={<span className="whitespace-pre-line">{error}</span>}
+          />
         </Card>
       )}
 
@@ -69,19 +87,26 @@ export function InstructionsScreen() {
             <Info size={18} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span>
               This is a sample set of {counts?.reduce((a, b) => a + b, 0)} questions. The full pattern has{' '}
-              {config.sections.reduce((n, s) => n + s.questionCount, 0)}. Section timers are the same as in the full test.
+              {config.sections.reduce((n, s) => n + s.questionCount, 0)}. Section timers are the same as in the full
+              test.
             </span>
           </p>
         )}
 
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
-            <caption className="px-6 pt-6 pb-2 text-left font-display text-lg font-semibold">Pattern</caption>
+            <caption className="px-6 pt-6 pb-2 text-left text-lg font-normal">Pattern</caption>
             <thead>
               <tr className="text-left text-xs text-text-muted">
-                <th scope="col" className="px-6 py-2 font-medium">Section</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">Questions</th>
-                <th scope="col" className="px-6 py-2 text-right font-medium">Time</th>
+                <th scope="col" className="px-6 py-2 font-medium">
+                  Section
+                </th>
+                <th scope="col" className="px-2 py-2 text-right font-medium">
+                  Questions
+                </th>
+                <th scope="col" className="px-6 py-2 text-right font-medium">
+                  Time
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border border-y border-border">
@@ -109,12 +134,27 @@ export function InstructionsScreen() {
         </Card>
 
         <Card className="flex flex-col gap-4 p-6">
-          <h2 className="font-display text-lg font-semibold">Marking</h2>
+          <h2 className="text-lg font-normal">Marking</h2>
           <ul className="grid gap-3 sm:grid-cols-3">
             {[
-              { label: 'Correct', value: `+${config.marking.correct}`, Icon: Check, tone: 'bg-success-subtle text-success' },
-              { label: 'Wrong', value: formatScore(config.marking.wrong), Icon: X, tone: 'bg-danger-subtle text-danger' },
-              { label: 'Not answered', value: formatScore(config.marking.unattempted), Icon: Minus, tone: 'bg-surface-subtle text-text-muted' },
+              {
+                label: 'Correct',
+                value: `+${config.marking.correct}`,
+                Icon: Check,
+                tone: 'bg-success-subtle text-success',
+              },
+              {
+                label: 'Wrong',
+                value: formatScore(config.marking.wrong),
+                Icon: X,
+                tone: 'bg-danger-subtle text-danger',
+              },
+              {
+                label: 'Not answered',
+                value: formatScore(config.marking.unattempted),
+                Icon: Minus,
+                tone: 'bg-surface-subtle text-text-muted',
+              },
             ].map(({ label, value, Icon, tone }) => (
               <li key={label} className="flex items-center gap-3 rounded-md border border-border p-3">
                 <span className={`flex size-8 items-center justify-center rounded-full ${tone}`}>
@@ -128,7 +168,7 @@ export function InstructionsScreen() {
         </Card>
 
         <Card className="flex flex-col gap-4 p-6">
-          <h2 className="font-display text-lg font-semibold">How the test works</h2>
+          <h2 className="text-lg font-normal">How the test works</h2>
           <ul className="flex flex-col gap-3">
             {RULES.map((r) => (
               <li key={r} className="flex gap-3 text-sm text-text-muted">
@@ -141,11 +181,11 @@ export function InstructionsScreen() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="flex flex-col gap-4 p-6">
-            <h2 className="font-display text-lg font-semibold">Question palette</h2>
+            <h2 className="text-lg font-normal">Question palette</h2>
             <PaletteLegend />
           </Card>
           <Card className="flex flex-col gap-4 p-6">
-            <h2 className="font-display text-lg font-semibold">Keyboard</h2>
+            <h2 className="text-lg font-normal">Keyboard</h2>
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm text-text-muted">
               {[
                 [['1–4'], 'Choose an option'],
@@ -167,14 +207,14 @@ export function InstructionsScreen() {
           </Card>
         </div>
 
-        <div className="z-10 flex flex-wrap items-center justify-end gap-2 max-sm:sticky max-sm:bottom-3 max-sm:rounded-lg max-sm:border max-sm:border-border max-sm:p-2 max-sm:shadow-e2 max-sm:glass-float max-sm:*:flex-1">
-          {inProgress && (
-            <Button onClick={() => navigate(`/test/${inProgress.id}`)}>Resume unfinished test</Button>
-          )}
-          <Button variant="primary" onClick={start} disabled={starting || !counts} className="px-6">
-            {starting ? 'Starting…' : inProgress ? 'Start a new test' : 'Start test'}
-            <ArrowRight size={16} aria-hidden />
-          </Button>
+        <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:px-4 max-sm:pt-8 max-sm:pb-3 max-sm:fade-bottom">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 max-sm:relative max-sm:rounded-full max-sm:p-2 max-sm:shadow-e2 max-sm:glass-float max-sm:glass-edge max-sm:*:flex-1">
+            {inProgress && <Button onClick={() => navigate(`/test/${inProgress.id}`)}>Resume unfinished test</Button>}
+            <Button variant="primary" onClick={start} disabled={starting || !counts} className="px-6">
+              {starting ? 'Starting…' : inProgress ? 'Start a new test' : 'Start test'}
+              <ArrowRight size={16} aria-hidden />
+            </Button>
+          </div>
         </div>
       </div>
     </AppShell>

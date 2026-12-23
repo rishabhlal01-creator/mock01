@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/mona-sans';
 @import './tokens.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -21,13 +20,16 @@
 
 @theme inline {
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
   --font-mono: var(--font-mono);
 
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);
   --color-surface-subtle: var(--c-surface-subtle);
   --color-surface-sunken: var(--c-surface-sunken);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-on-primary: var(--c-on-primary);
+  --color-secondary: var(--c-secondary);
   --color-overlay: var(--c-overlay);
   --color-solid: var(--c-solid);
   --color-border: var(--c-border);
@@ -37,7 +39,6 @@
   --color-text-subtle: var(--c-text-subtle);
   --color-accent: var(--c-accent);
   --color-accent-solid: var(--c-accent-solid);
-  --color-accent-solid-hover: var(--c-accent-solid-hover);
   --color-on-accent: var(--c-on-accent);
   --color-accent-subtle: var(--c-accent-subtle);
   --color-focus: var(--c-focus);
@@ -69,6 +70,7 @@
   --text-5xl: var(--t-5xl);
   --text-5xl--line-height: var(--t-5xl-lh);
 
+  --font-weight-light: var(--w-light);
   --font-weight-normal: var(--w-regular);
   --font-weight-medium: var(--w-medium);
   --font-weight-semibold: var(--w-semibold);
@@ -150,32 +152,86 @@
 /* Frosted glass for layers that content scrolls under. */
 @utility glass-float {
   background-color: var(--c-overlay);
-  backdrop-filter: blur(var(--blur-glass)) saturate(1.6);
+  backdrop-filter: blur(var(--blur-glass)) saturate(1.3);
+}
+
+/* A clearer pane for glass that sits on artwork. */
+@utility glass-art {
+  background-color: var(--c-overlay-art);
+  backdrop-filter: blur(var(--blur-glass)) saturate(1.3);
+}
+
+/*
+ * The signature of the system: a hairline edge that catches the light at the
+ * top left and fades towards the far side. The element must be positioned.
+ */
+@utility glass-edge {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(150deg, var(--c-edge-hi), var(--c-edge-lo) 32%, var(--c-edge-lo) 72%, var(--c-edge-hi) 130%);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+/* Soft blur behind the header that fades out downwards, once the page scrolls. */
+@utility veil {
+  background: linear-gradient(var(--c-overlay), transparent);
+  backdrop-filter: blur(12px);
+  mask: linear-gradient(#000 60%, transparent);
+  pointer-events: none;
+  @supports (animation-timeline: scroll()) {
+    animation: fade-in linear both;
+    animation-timeline: scroll();
+    animation-range: 0 5rem;
+  }
+}
+
+/* Artwork that melts into the page below it. */
+@utility mask-fade-down {
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+/* Content fades out before it reaches the floating buttons at the bottom. */
+@utility fade-bottom {
+  background: linear-gradient(transparent, var(--c-canvas) 85%);
+  pointer-events: none;
 }
 
 @layer base {
-  /* The backdrop: three soft washes of light, fixed behind everything.
-     Plain gradients, so it costs nothing while scrolling. */
-  body::before {
+  /* The backdrop: a beam of window light over a slow gradient, then leaf
+     shadows. Both are fixed and still, so scrolling stays cheap. */
+  body::before,
+  body::after {
     content: '';
     position: fixed;
     inset: 0;
     z-index: -1;
-    background:
-      radial-gradient(60rem 44rem at 0% -10%, var(--c-wash-1), transparent 70%),
-      radial-gradient(48rem 40rem at 105% 15%, var(--c-wash-3), transparent 70%),
-      radial-gradient(56rem 44rem at 65% 115%, var(--c-wash-2), transparent 70%);
+    pointer-events: none;
   }
-  h1 {
-    font-family: var(--font-display);
+  body::before {
+    background:
+      linear-gradient(118deg, transparent 2%, var(--c-wash-1) 15%, var(--c-wash-1) 19%, transparent 42%),
+      radial-gradient(70rem 50rem at 100% 78%, var(--c-wash-3), transparent 70%),
+      linear-gradient(var(--c-canvas) 30%, var(--c-wash-2));
+  }
+  body::after {
+    background: var(--c-leaf);
+    mask: url('../assets/leaf-shadow.svg') top right / min(64rem, 150vw) no-repeat;
   }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-canvas font-sans text-base text-text antialiased;
-    font-feature-settings: 'cv11', 'ss01';
+    @apply bg-canvas font-sans text-base font-normal text-text antialiased;
   }
   :focus-visible {
     outline: 2px solid var(--c-focus);

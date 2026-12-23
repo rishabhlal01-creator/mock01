@@ -27,12 +27,12 @@ export function Timer({ remainingMs, totalMs }: { remainingMs: number; totalMs: 
   return (
     <div
       className={cn(
-        'inline-flex h-touch shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tabular',
+        'relative inline-flex h-touch shrink-0 items-center gap-2 rounded-full px-3 sm:px-4 text-sm font-medium tabular glass-edge',
         'transition-colors duration-(--m-slow) ease-standard',
-        warn ? 'bg-warning-subtle text-warning' : 'bg-surface-subtle text-text shadow-well',
+        warn ? 'bg-warning-subtle text-warning' : 'bg-secondary text-text shadow-e0',
       )}
     >
-      <Ring fraction={fraction} className={cn(critical && 'animate-blink')} />
+      <Ring fraction={fraction} warn={warn} className={cn(critical && 'animate-blink')} />
       <span role="timer" aria-label={`Time left in section: ${formatClock(remainingMs)}`}>
         {formatClock(remainingMs)}
       </span>
@@ -47,7 +47,7 @@ const R = 7;
 const C = 2 * Math.PI * R;
 
 /** A small ring that empties as the section's time runs down. */
-function Ring({ fraction, className }: { fraction: number; className?: string }) {
+function Ring({ fraction, warn, className }: { fraction: number; warn: boolean; className?: string }) {
   return (
     <svg viewBox="0 0 18 18" aria-hidden className={cn('size-4.5 -rotate-90', className)}>
       <circle cx="9" cy="9" r={R} fill="none" strokeWidth="2.5" className="stroke-current opacity-20" />
@@ -60,7 +60,7 @@ function Ring({ fraction, className }: { fraction: number; className?: string })
         strokeLinecap="round"
         strokeDasharray={C}
         strokeDashoffset={C * (1 - fraction)}
-        className="stroke-current transition-[stroke-dashoffset] duration-1000 ease-linear"
+        className={cn('transition-[stroke-dashoffset] duration-1000 ease-linear', warn ? 'stroke-current' : 'stroke-accent-solid')}
       />
     </svg>
   );

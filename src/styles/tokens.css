@@ -3,10 +3,13 @@
  * elevation and motion values live. Components use them through the
  * Tailwind theme in index.css, never directly as hex or px values.
  *
- * The look is glass on soft light. Surfaces are translucent and sit on a
- * backdrop of three colour washes. Two rules keep it readable and fast:
+ * The look: glass panes with thin lit edges, in soft window light.
+ *   dark  = Sage: muted green, cream buttons, gold highlights (the default)
+ *   light = Sand: warm sand and taupe, amber buttons
+ *
+ * Two rules keep it readable and fast:
  *   - tests/contrast.test.ts checks text on every surface over the
- *     strongest point of every wash (WCAG AA), so write colours as hex,
+ *     strongest point of the backdrop (WCAG AA), so write colours as hex,
  *     with alpha as the last two digits;
  *   - only layers that content scrolls under (`glass-float`) use real blur.
  */
@@ -16,95 +19,114 @@
   color-scheme: light;
 
   /* Backdrop */
-  --c-canvas: #f1f4fb;
-  --c-wash-1: #c3dcff;          /* sky */
-  --c-wash-2: #c4efe9;          /* aqua */
-  --c-wash-3: #ffdccb;          /* peach */
+  --c-canvas: #dfd4c6;
+  --c-wash-1: #f6efe5;          /* the beam of light */
+  --c-wash-2: #d9ccbb;          /* bottom of the page */
+  --c-wash-3: #e6d2bd;          /* warm glow */
+  --c-leaf: #a58d722e;          /* leaf shadows */
 
   /* Glass */
-  --c-surface: #ffffffa8;         /* cards, options, secondary buttons */
-  --c-surface-subtle: #3b66c414;  /* wells, hover, quiet fills */
-  --c-surface-sunken: #3b66c426;  /* tracks, skeletons */
-  --c-overlay: #f8faffdb;         /* floating bars, dialogs (blurred) */
-  --c-solid: #ffffff;             /* where see-through would confuse */
-  --c-border: #1b2a4e1f;
-  --c-border-strong: #66708b;     /* outlines that must be seen (3:1) */
+  --c-surface: #ffffff80;         /* cards, options */
+  --c-surface-subtle: #7a5a3a14;  /* wells, hover, quiet fills */
+  --c-surface-sunken: #7a5a3a30;  /* tracks, skeletons */
+  --c-overlay: #f4ece1e0;         /* floating bars, dialogs (blurred) */
+  --c-overlay-art: #f6eee4c7;     /* glass panes on top of artwork */
+  --c-art-extreme: #4d3c2e;       /* darkest the blurred artwork gets */
+  --c-solid: #fcf9f4;             /* where see-through would confuse */
+  --c-edge-hi: #ffffffff;         /* lit edge: brightest corner */
+  --c-edge-lo: #ffffff66;         /* lit edge: far side */
+  --c-border: #5a412926;
+  --c-border-strong: #75634f;     /* outlines that must be seen (3:1) */
 
-  --c-text: #10162a;
-  --c-text-muted: #3a4359;
-  --c-text-subtle: #485167;
+  --c-text: #2a2019;
+  --c-text-muted: #43362b;
+  --c-text-subtle: #4a3c30;
 
-  /* One accent: cobalt */
-  --c-accent: #1f42c8;          /* text, icons, outlines */
-  --c-accent-solid: #2f5af5;    /* filled buttons and chips */
-  --c-accent-solid-hover: #2348d6;
+  /* Highlight: amber */
+  --c-accent: #683a12;          /* text, icons, outlines */
+  --c-accent-solid: #935424;    /* selected chips, progress */
   --c-on-accent: #ffffff;
-  --c-accent-subtle: #dfe8ff;
-  --c-focus: #1f42c8;
+  --c-accent-subtle: #f3dfc4;
+  --c-focus: #683a12;
+
+  /* Buttons */
+  --c-primary: #935424;
+  --c-primary-hover: #82491c;
+  --c-on-primary: #ffffff;
+  --c-secondary: #fffdfae6;
 
   /* Status, always paired with an icon or word */
-  --c-success: #0b6644;
-  --c-success-subtle: #d9f3e6;
-  --c-danger: #b3203a;
-  --c-danger-subtle: #ffe3e6;
-  --c-warning: #7a4a00;
-  --c-warning-subtle: #ffedc7;
+  --c-success: #2c5a33;
+  --c-success-subtle: #dbe8d2;
+  --c-danger: #8f2d1d;
+  --c-danger-subtle: #f6dcd2;
+  --c-warning: #6a4000;
+  --c-warning-subtle: #f7e2b6;
   --c-on-status: #ffffff;       /* icons on solid status colours */
 
-  --c-scrim: #1b2a4e52;
+  --c-scrim: #3a2c2059;
 
-  /* Elevation: a lit top edge plus a soft, cool shadow */
-  --e-0: inset 0 1px 0 #ffffffcc, 0 1px 2px #1b2a4e1a;
-  --e-1: inset 0 1px 0 #ffffffe6, 0 1px 2px #1b2a4e0d, 0 12px 32px -16px #1b2a4e2e;
-  --e-2: inset 0 1px 0 #ffffffe6, 0 2px 4px #1b2a4e0d, 0 16px 40px -12px #1b2a4e38;
-  --e-3: inset 0 1px 0 #ffffffe6, 0 32px 80px -16px #1b2a4e66;
-  --e-well: inset 0 1px 3px #1b2a4e1f;
-  --e-glow: inset 0 1px 0 #ffffff52, 0 8px 20px -8px #2f5af599;
+  /* Elevation: soft, warm shadows */
+  --e-0: 0 1px 2px #4a35201a;
+  --e-1: 0 1px 2px #4a35200d, 0 16px 40px -20px #4a352040;
+  --e-2: 0 2px 4px #4a35200d, 0 20px 44px -16px #4a35204d;
+  --e-3: 0 32px 80px -16px #3a2c2080;
+  --e-well: inset 0 1px 2px #4a352026;
+  --e-glow: 0 10px 24px -10px #995a28a6;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --c-canvas: #0a0e1a;
-  --c-wash-1: #182c66;
-  --c-wash-2: #0a323d;
-  --c-wash-3: #391f33;
+  --c-canvas: #3b4238;
+  --c-wash-1: #4b4d3d;
+  --c-wash-2: #282d26;
+  --c-wash-3: #434337;
+  --c-leaf: #1b20199e;
 
-  --c-surface: #ffffff0f;
-  --c-surface-subtle: #ffffff0f;
-  --c-surface-sunken: #ffffff1f;
-  --c-overlay: #131a2ce0;
-  --c-solid: #161d30;
-  --c-border: #ffffff1f;
-  --c-border-strong: #8c97b5;
+  --c-surface: #ffffff0d;
+  --c-surface-subtle: #ffffff0b;
+  --c-surface-sunken: #ffffff26;
+  --c-overlay: #3a4137e0;
+  --c-overlay-art: #333a30b8;
+  --c-art-extreme: #9a8b72;
+  --c-solid: #424940;
+  --c-edge-hi: #fffbe880;
+  --c-edge-lo: #ffffff1f;
+  --c-border: #ffffff24;
+  --c-border-strong: #b9b9a6;
 
-  --c-text: #f1f4fc;
-  --c-text-muted: #ced5e6;
-  --c-text-subtle: #bdc5da;
+  --c-text: #fbf9f2;
+  --c-text-muted: #efece1;
+  --c-text-subtle: #e9e6da;
 
-  --c-accent: #b3c6ff;
-  --c-accent-solid: #86a4ff;
-  --c-accent-solid-hover: #a3baff;
-  --c-on-accent: #0a1230;
-  --c-accent-subtle: #1d2b5c;
-  --c-focus: #b3c6ff;
+  --c-accent: #f6e3b4;
+  --c-accent-solid: #dfc78f;
+  --c-on-accent: #2b2717;
+  --c-accent-subtle: #5e593f;
+  --c-focus: #f6e3b4;
 
-  --c-success: #74dcab;
-  --c-success-subtle: #11382c;
-  --c-danger: #ffb5bd;
-  --c-danger-subtle: #451c28;
-  --c-warning: #f5c66b;
-  --c-warning-subtle: #3d2d10;
-  --c-on-status: #0a0e1a;
+  --c-primary: #ebe5d2;
+  --c-primary-hover: #fbf7ea;
+  --c-on-primary: #33311f;
+  --c-secondary: #ffffff14;
 
-  --c-scrim: #04060ca6;
+  --c-success: #cbecc0;
+  --c-success-subtle: #40543c;
+  --c-danger: #ffdbcf;
+  --c-danger-subtle: #663f34;
+  --c-warning: #fde3ab;
+  --c-warning-subtle: #5b4c2a;
+  --c-on-status: #23271f;
 
-  --e-0: inset 0 1px 0 #ffffff1f, 0 1px 2px #00000066;
-  --e-1: inset 0 1px 0 #ffffff1f, 0 16px 40px -20px #000000b3;
-  --e-2: inset 0 1px 0 #ffffff29, 0 16px 40px -12px #000000b3;
-  --e-3: inset 0 1px 0 #ffffff29, 0 32px 80px -16px #000000e6;
-  --e-well: inset 0 1px 3px #00000066;
-  --e-glow: inset 0 1px 0 #ffffff66, 0 8px 24px -8px #86a4ff80;
+  --c-scrim: #12150fa6;
+
+  --e-0: 0 1px 2px #1217104d;
+  --e-1: 0 20px 48px -24px #0e120c99;
+  --e-2: 0 20px 48px -16px #0e120ca6;
+  --e-3: 0 32px 80px -16px #0a0d08d9;
+  --e-well: inset 0 1px 2px #12171059;
+  --e-glow: 0 10px 28px -10px #dfc78f73;
 }
 
 /* Opaque and plain for people who ask for less transparency or more contrast. */
@@ -114,17 +136,20 @@
     --c-wash-1: var(--c-canvas);
     --c-wash-2: var(--c-canvas);
     --c-wash-3: var(--c-canvas);
+    --c-leaf: transparent;
     --c-surface: var(--c-solid);
+    --c-secondary: var(--c-solid);
     --c-overlay: var(--c-solid);
+    --c-overlay-art: var(--c-solid);
     --c-border: var(--c-border-strong);
+    --c-edge-hi: var(--c-border-strong);
+    --c-edge-lo: var(--c-border-strong);
   }
 }
 
 :root {
-  /* Type: Inter to read, Plus Jakarta Sans for headings and big numbers.
-     Line heights sit on the 4 px grid. */
-  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Type: Mona Sans, kept light. Line heights sit on the 4 px grid. */
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --t-xs: 0.75rem;   --t-xs-lh: 1rem;       /* 12 / 16 */
@@ -137,9 +162,10 @@
   --t-4xl: 2.25rem;  --t-4xl-lh: 2.75rem;   /* 36 / 44 */
   --t-5xl: 3.5rem;   --t-5xl-lh: 4rem;      /* 56 / 64: the score */
 
+  --w-light: 300;     /* large headings */
   --w-regular: 400;
-  --w-medium: 500;
-  --w-semibold: 600;
+  --w-medium: 480;    /* labels, buttons */
+  --w-semibold: 560;  /* figures, names in lists */
 
   /* Spacing: 4 px base unit; use multiples of 2 (8 px) for layout */
   --space-unit: 0.25rem;

@@ -41,18 +41,18 @@ export function Modal({ open, onClose, title, children, footer, variant = 'dialo
       // A click on the backdrop lands on the <dialog> itself.
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className={cn(
-        'glass-float text-text shadow-e3 backdrop:bg-scrim',
+        'glass-float text-text shadow-e3 glass-edge backdrop:bg-scrim',
         variant === 'dialog' &&
-          'm-auto w-[calc(100%-calc(var(--spacing)*8))] max-w-md rounded-xl border border-border open:animate-scale-in',
+          'm-auto w-[calc(100%-calc(var(--spacing)*8))] max-w-md rounded-xl open:animate-scale-in',
         variant === 'sheet' &&
-          'mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-xl border-t border-border open:animate-sheet-in',
+          'mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-xl open:animate-sheet-in',
         className,
       )}
     >
       {open && (
         <div className="flex max-h-[inherit] flex-col">
           <div className="flex items-center justify-between gap-4 pt-4 pr-4 pb-2 pl-6">
-            <h2 id={titleId} className="font-display text-lg font-semibold">
+            <h2 id={titleId} className="text-lg font-normal">
               {title}
             </h2>
             <IconButton label="Close" onClick={onClose}>

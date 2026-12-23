@@ -84,7 +84,7 @@ Any number of questions works. Each section uses up to its configured `questionC
 
 ## Add an exam
 
-1. Create `src/config/exams/<exam-id>.ts` with the pattern: sections, question count and minutes per section, marking scheme, shuffle switches. Copy `ssc-cgl-tier1.ts` as a start.
+1. Create `src/config/exams/<exam-id>.ts` with the pattern: sections (each with a short name and icon), question count and minutes per section, marking scheme, shuffle switches. Copy `ssc-cgl-tier1.ts` as a start.
 2. Add question files under `src/data/questions/<exam-id>/` and topic tips in `src/data/topics/<exam-id>.json`.
 3. Register it in `src/config/exams/index.ts` with a `loadQuestions` function that returns those questions, and `practiceTips` with the topic tips.
 
@@ -92,12 +92,19 @@ The tests automatically validate every registered exam's questions.
 
 ## Design system
 
-Minimal glass on soft light: translucent panels over a still backdrop of three colour washes, one cobalt accent, pill-shaped controls. Headings use Plus Jakarta Sans and everything you read uses Inter; both fonts are served by the app itself.
+Calm glass in soft window light: translucent panes with a lit hairline edge, leaf shadows on the backdrop, light headings in Mona Sans, pill buttons and rounded tiles. Two looks, switched with the sun/moon button:
 
-- **Tokens:** every colour, type size, space (4 px base), radius, shadow, blur and duration lives in `src/styles/tokens.css`, for light and dark. `src/styles/index.css` maps them into Tailwind and removes Tailwind's default palette, so components can only use tokens.
-- **Raised and pressed:** cards and buttons use `shadow-e0` to `shadow-e3` (a lit top edge and a soft shadow). Tracks and filter rows use `shadow-well`.
-- **Blur is expensive on cheap phones.** Use `glass-float` only for layers that content scrolls under (bars, dialogs, tooltips). Cards sit on a smooth gradient, so they need no blur.
-- **Contrast:** `tests/contrast.test.ts` checks text on every glass layer, over the strongest point of every colour wash, against WCAG AA. Write colours as hex, with alpha as the last two digits, so the test can read them.
+- **Sage** (dark): muted green, cream buttons, gold highlights.
+- **Sand** (light): warm sand and taupe, amber buttons.
+
+The app starts in whichever matches the device's light or dark setting.
+
+How it is built:
+
+- **Tokens:** every colour, type size, weight, space (4 px base), radius, shadow, blur and duration lives in `src/styles/tokens.css`. `src/styles/index.css` maps them into Tailwind and removes Tailwind's default palette, so components can only use tokens.
+- **Glass:** `glass-edge` draws the lit hairline. `glass-float` (bars, dock, dialogs, tooltips) and `glass-art` (panes over artwork) also blur what is behind them. Blur is costly on cheap phones, so cards don't use it.
+- **Artwork:** original 3D renders made for this project, in `src/assets`. Re-render them with `scripts/art/stones.py` (needs `pip install bpy`). Icons come from `node scripts/make-icons.cjs`.
+- **Contrast:** `tests/contrast.test.ts` checks text on every glass layer over the lightest and darkest points of the backdrop (WCAG AA). Write colours as hex, with alpha as the last two digits, so the test can read them.
 - Glass turns solid for people who ask their device for reduced transparency or more contrast. Motion stops with reduced motion.
 
 ## Project layout
@@ -105,6 +112,7 @@ Minimal glass on soft light: translucent panels over a still backdrop of three c
 ```
 src/
   config/      app settings and exam configs
+  assets/      artwork and leaf shadows
   data/        question banks and topic tips (JSON)
   engine/      plain TypeScript: paper building, session reducer and timer, scoring, analytics, validation
   storage/     IndexedDB
@@ -112,6 +120,7 @@ src/
   components/  ui/ (Button, Modal, Badge…), test/ (Palette, QuestionPanel, Timer…) and charts/
   screens/     one file per route
 tests/         Vitest suites
+scripts/       app icons, artwork renders, single-file preview
 ```
 
 ## License

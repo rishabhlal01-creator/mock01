@@ -5,9 +5,9 @@ export const testExam: ExamConfig = {
   name: 'Test exam',
   description: '',
   sections: [
-    { id: 'a', name: 'Section A', questionCount: 25, durationMinutes: 15 },
-    { id: 'b', name: 'Section B', questionCount: 25, durationMinutes: 15 },
-    { id: 'c', name: 'Section C', questionCount: 25, durationMinutes: 15 },
+    { id: 'a', name: 'Section A', shortName: 'A', icon: 'general', questionCount: 25, durationMinutes: 15 },
+    { id: 'b', name: 'Section B', shortName: 'B', icon: 'general', questionCount: 25, durationMinutes: 15 },
+    { id: 'c', name: 'Section C', shortName: 'C', icon: 'general', questionCount: 25, durationMinutes: 15 },
   ],
   marking: { correct: 2, wrong: -0.5, unattempted: 0 },
   shuffleQuestions: false,

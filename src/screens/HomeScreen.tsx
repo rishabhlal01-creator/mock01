@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, ChevronRight, Clock, Download, History, Play, Trash2 } from 'lucide-react';
+import { ChevronRight, Clock, Download, History, Play, Star, Trash2 } from 'lucide-react';
 import { exams, getExam, type ExamEntry } from '../config/exams';
+import { sectionStats } from '../engine/analytics';
 import { scoreSession } from '../engine/scoring';
 import type { Session } from '../engine/types';
 import { useAttempts } from '../hooks/useAttempts';
 import { useExamCounts } from '../hooks/useExamCounts';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { formatClock, formatDate, formatPercent, formatScore } from '../lib/format';
+import { cn } from '../lib/cn';
 import { deleteAttempt } from '../storage/db';
-import { HeroArt } from '../components/HeroArt';
+import { SectionIcon } from '../components/SectionIcon';
+import { Artwork } from '../components/ui/Artwork';
 import { AppShell } from '../components/ui/AppShell';
 import { OutcomeBar } from '../components/ui/Bars';
-import { Button } from '../components/ui/Button';
+import { Button, buttonClass } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Dialog';
+import { Ring } from '../components/ui/Ring';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/State';
 
@@ -29,32 +33,26 @@ export function HomeScreen() {
 
   return (
     <AppShell>
-      <section className="mb-14 flex items-center justify-between gap-12">
-        <div className="flex flex-col gap-5">
-          <h1 className="max-w-2xl text-3xl font-semibold text-balance sm:text-4xl lg:text-5xl">
-            Practise like it's the real exam. Then know exactly what to study next.
+      <section className="mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-10">
+        <div className="flex flex-col gap-3">
+          <h1 className="text-4xl font-light sm:text-5xl">
+            <span className="block">{greeting()},</span>
+            <span className="block">ready to practise?</span>
           </h1>
-          <p className="max-w-xl text-base text-text-muted">
-            Timed mock tests with section locking and negative marking, followed by a clear list of your weakest topics.
-            Free, private, and it works offline.
+          <p className="max-w-md text-base text-text-muted">
+            Sit a calm, realistic mock. Then know exactly what to study next.
           </p>
-          {install && (
-            <Button
-              variant="secondary"
-              className="self-start"
-              icon={<Download size={16} aria-hidden />}
-              onClick={install}
-            >
-              Install app
-            </Button>
-          )}
         </div>
-        <HeroArt />
+        {install && (
+          <Button icon={<Download size={16} strokeWidth={1.75} aria-hidden />} onClick={install}>
+            Install app
+          </Button>
+        )}
       </section>
 
       {inProgress.length > 0 && (
-        <section aria-labelledby="resume" className="mb-12 flex flex-col gap-4">
-          <h2 id="resume" className="font-display text-lg font-semibold">
+        <section aria-labelledby="resume" className="mb-6 flex flex-col gap-4">
+          <h2 id="resume" className="sr-only">
             Continue where you left off
           </h2>
           {inProgress.map((a) => (
@@ -63,20 +61,15 @@ export function HomeScreen() {
         </section>
       )}
 
-      <section aria-labelledby="exams" className="mb-12 flex flex-col gap-4">
-        <h2 id="exams" className="font-display text-lg font-semibold">
-          Choose an exam
-        </h2>
-        <div className={exams.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'grid gap-4'}>
-          {exams.map((e) => (
-            <ExamCard key={e.config.id} exam={e} />
-          ))}
-        </div>
+      <section aria-label="Exams" className="mb-6 flex flex-col gap-6">
+        {exams.map((e) => (
+          <ExamCard key={e.config.id} exam={e} attempts={done.filter((a) => a.examId === e.config.id)} />
+        ))}
       </section>
 
-      <section aria-labelledby="past" className="flex flex-col gap-4">
-        <h2 id="past" className="font-display text-lg font-semibold">
-          Past attempts
+      <section aria-labelledby="past" className="mt-10 flex flex-col gap-4">
+        <h2 id="past" className="text-lg font-normal">
+          Recent tests
         </h2>
         {state.status === 'loading' && (
           <Card className="flex flex-col gap-4 p-4">
@@ -146,7 +139,7 @@ function ResumeCard({ attempt, onDiscard }: { attempt: Session; onDiscard: () =>
   const exam = getExam(attempt.examId)?.config;
   const section = attempt.paper.sections[attempt.sectionIndex];
   return (
-    <Card className="flex animate-rise flex-wrap items-center gap-4 border-accent/40 p-4 sm:p-6">
+    <Card className="flex animate-rise flex-wrap items-center gap-4 p-4 sm:p-6">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent">
         <Play size={18} aria-hidden />
       </span>
@@ -174,40 +167,87 @@ function ResumeCard({ attempt, onDiscard }: { attempt: Session; onDiscard: () =>
   );
 }
 
-function ExamCard({ exam }: { exam: ExamEntry }) {
+function ExamCard({ exam, attempts }: { exam: ExamEntry; attempts: Session[] }) {
   const { config } = exam;
   const counts = useExamCounts(exam);
   const fullCount = config.sections.reduce((n, s) => n + s.questionCount, 0);
   const minutes = config.sections.reduce((n, s) => n + s.durationMinutes, 0);
   const available = counts?.reduce((a, b) => a + b, 0);
   return (
-    <Link
-      to={`/exam/${config.id}`}
-      className="group flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-e1 transition-[border-color,box-shadow,transform] duration-(--m-base) ease-standard hover:-translate-y-0.5 hover:shadow-e2"
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h3 className="font-display text-xl font-semibold">{config.name}</h3>
-          <p className="text-sm text-text-muted">{config.description}</p>
+    <>
+      <div className="relative animate-rise overflow-hidden rounded-xl bg-surface shadow-e2 glass-edge">
+        <Artwork className="absolute inset-0 size-full object-[72%_0] max-sm:h-64 max-sm:mask-fade-down sm:object-[80%_50%]" />
+        <div className="relative p-3 pt-56 sm:flex sm:min-h-92 sm:max-w-md sm:items-center sm:p-6">
+          <div className="relative flex w-full flex-col gap-5 rounded-lg p-6 glass-art glass-edge sm:p-8">
+            <p className="flex items-center gap-2 text-sm text-text-muted">
+              <Star size={14} className="fill-current text-accent" aria-hidden />
+              Full mock test
+            </p>
+            <div className="flex flex-col gap-2">
+              <h2 className="text-3xl font-light">{config.name}</h2>
+              <p className="text-sm text-text-muted tabular">
+                {minutes} min · {config.sections.length} sections · +{config.marking.correct} /{' '}
+                {formatScore(config.marking.wrong)}
+              </p>
+              {available !== undefined && available < fullCount && (
+                <p className="text-sm text-text-muted">
+                  Sample set: {available} of {fullCount} questions so far
+                </p>
+              )}
+            </div>
+            <Link to={`/exam/${config.id}`} className={buttonClass('primary', 'self-start')}>
+              <Play size={16} strokeWidth={1.75} aria-hidden />
+              Start session
+            </Link>
+          </div>
         </div>
-        <ArrowRight
-          size={20}
-          aria-hidden
-          className="mt-1 shrink-0 text-text-subtle transition-transform duration-(--m-base) ease-standard group-hover:translate-x-1 group-hover:text-accent"
-        />
       </div>
-      <ul className="flex flex-wrap gap-2 text-xs text-text-muted">
-        <li className="rounded-full bg-surface-subtle px-2.5 py-1">{config.sections.length} sections</li>
-        <li className="rounded-full bg-surface-subtle px-2.5 py-1">{fullCount} questions</li>
-        <li className="rounded-full bg-surface-subtle px-2.5 py-1">{minutes} min</li>
-        <li className="rounded-full bg-surface-subtle px-2.5 py-1 tabular">
-          +{config.marking.correct} / {formatScore(config.marking.wrong)}
-        </li>
+      <SectionTiles exam={exam} attempts={attempts} />
+    </>
+  );
+}
+
+/** One tile per section, with accuracy so far. The weakest glows gold: focus there. */
+function SectionTiles({ exam, attempts }: { exam: ExamEntry; attempts: Session[] }) {
+  const { config } = exam;
+  const stats = sectionStats(attempts, config.marking);
+  const attempted = stats.filter((s) => s.correct + s.wrong > 0);
+  const lowest = Math.min(...attempted.map((s) => s.accuracy));
+  const focus = lowest < 1 ? attempted.find((s) => s.accuracy === lowest)?.id : undefined;
+  return (
+    <Card className="flex animate-rise flex-col gap-5 p-4 sm:p-6" style={{ animationDelay: '80ms' }}>
+      <h2 className="text-base font-normal">Sections</h2>
+      <ul className="grid grid-cols-4 gap-1 sm:gap-2">
+        {config.sections.map((s) => {
+          const stat = attempted.find((x) => x.id === s.id);
+          const isFocus = s.id === focus;
+          return (
+            <li key={s.id}>
+              <Link
+                to={attempts.length ? `/analytics/${config.id}?section=${s.id}` : `/exam/${config.id}`}
+                className="group flex flex-col items-center gap-2 rounded-md text-center"
+              >
+                <span
+                  className={cn(
+                    'relative flex size-14 items-center justify-center rounded-md shadow-e0 glass-edge transition-transform duration-(--m-base) ease-standard group-hover:-translate-y-0.5 sm:size-16',
+                    isFocus ? 'bg-accent-subtle text-accent' : 'bg-secondary text-text',
+                  )}
+                >
+                  <SectionIcon icon={s.icon} />
+                </span>
+                <span className="text-xs sm:text-sm">{s.shortName}</span>
+                {stat && (
+                  <span className={cn('text-xs tabular', isFocus ? 'text-accent' : 'text-text-subtle')}>
+                    {formatPercent(stat.accuracy)}
+                    {isFocus && <span className="block font-medium">Focus</span>}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-      {available !== undefined && available < fullCount && (
-        <p className="text-xs text-text-subtle">Sample set: {available} questions available so far.</p>
-      )}
-    </Link>
+    </Card>
   );
 }
 
@@ -219,29 +259,29 @@ function AttemptRow({ attempt, index }: { attempt: Session; index: number }) {
     <li className="animate-rise" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <Link
         to={`/result/${attempt.id}`}
-        className="group flex items-center gap-4 px-4 py-4 transition-colors duration-(--m-fast) hover:bg-surface-subtle sm:px-6"
+        className="group flex items-center gap-4 p-4 transition-colors duration-(--m-fast) hover:bg-surface-subtle sm:px-6"
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
-          <div className="min-w-0 sm:w-48">
-            <p className="truncate text-sm font-medium">{exam.name}</p>
-            <p className="text-xs text-text-subtle">{formatDate(attempt.submittedAt ?? attempt.createdAt)}</p>
-          </div>
-          <div className="hidden flex-1 sm:block">
-            <OutcomeBar counts={overall} legend={false} />
-          </div>
-        </div>
-        <div className="w-28 shrink-0 text-right">
-          <p className="text-sm font-semibold tabular">
-            {formatScore(overall.score)} <span className="font-normal text-text-subtle">/ {overall.maxScore}</span>
+        <Ring value={overall.score / overall.maxScore} className="size-14">
+          <span className="text-sm font-medium tabular">{formatScore(overall.score)}</span>
+        </Ring>
+        <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
+          <p className="truncate text-base">{exam.name}</p>
+          <p className="text-xs text-text-subtle tabular">
+            {formatDate(attempt.submittedAt ?? attempt.createdAt)} · {formatPercent(overall.accuracy)} accuracy
           </p>
-          <p className="text-xs text-text-subtle tabular">{formatPercent(overall.accuracy)} accuracy</p>
         </div>
-        <ChevronRight
-          size={18}
-          aria-hidden
-          className="shrink-0 text-text-subtle transition-transform duration-(--m-fast) group-hover:translate-x-0.5"
-        />
+        <div className="hidden flex-1 sm:block">
+          <OutcomeBar counts={overall} legend={false} />
+        </div>
+        <span className="relative flex size-touch shrink-0 items-center justify-center rounded-full bg-secondary shadow-e0 glass-edge">
+          <ChevronRight size={18} strokeWidth={1.75} aria-hidden />
+        </span>
       </Link>
     </li>
   );
+}
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  return hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 }

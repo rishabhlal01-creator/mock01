@@ -60,6 +60,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
   return (
     <AppShell>
       <PageHeader
+        kicker="All done. Here is"
         title="Your result"
         description={`${config.name} · ${formatDate(session.submittedAt ?? session.createdAt)}`}
       />
@@ -68,7 +69,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
         <Card className="grid animate-rise gap-8 p-6 sm:p-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex flex-col items-center gap-8 sm:flex-row">
             <Ring value={shown / overall.maxScore} className="size-48">
-              <p className="font-display text-4xl font-semibold tabular" aria-hidden>
+              <p className="text-4xl font-light tabular" aria-hidden>
                 {formatScore(shown === overall.score ? shown : Math.round(shown))}
               </p>
               <p className="text-sm text-text-muted tabular" aria-hidden>
@@ -92,7 +93,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
 
         <Card className="flex animate-rise flex-col gap-4 p-6 sm:p-8" style={{ animationDelay: '80ms' }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+            <h2 className="flex items-center gap-2 text-lg font-normal">
               <Lightbulb size={18} aria-hidden className="text-accent" />
               Study next
             </h2>
@@ -118,7 +119,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
         </Card>
 
         <Card className="animate-rise overflow-hidden" style={{ animationDelay: '160ms' }}>
-          <h2 className="px-6 pt-6 font-display text-lg font-semibold sm:px-8">By section</h2>
+          <h2 className="px-6 pt-6 text-lg font-normal sm:px-8">By section</h2>
           <ul className="divide-y divide-border">
             {sections.map((s) => (
               <li key={s.id} className="grid gap-3 px-6 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_calc(var(--spacing)*20)] sm:items-center sm:gap-6 sm:px-8">

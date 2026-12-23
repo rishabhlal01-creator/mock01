@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ChartNoAxesColumn, Lightbulb, TrendingUp } from 'lucide-react';
 import { getExam } from '../config/exams';
 import { sectionStats, topicStats, trend, weakestTopics, type TopicStat } from '../engine/analytics';
@@ -21,10 +21,16 @@ type Scope = 'all' | 'latest';
 
 export function AnalyticsScreen() {
   const { examId = '' } = useParams();
+  const [params] = useSearchParams();
   const exam = getExam(examId);
   const { state, reload } = useAttempts(examId);
   const [scope, setScope] = useState<Scope>('all');
-  const [topicSection, setTopicSection] = useState('all');
+  const [topicSection, setTopicSection] = useState(params.get('section') ?? 'all');
+
+  const jumpToTopics = state.status === 'ready' && params.has('section');
+  useEffect(() => {
+    if (jumpToTopics) document.getElementById('topics')?.scrollIntoView?.();
+  }, [jumpToTopics]);
 
   if (!exam) {
     return (
@@ -63,7 +69,7 @@ export function AnalyticsScreen() {
   if (submitted.length === 0) {
     return (
       <AppShell>
-        <PageHeader title="Analytics" description={config.name} />
+        <PageHeader kicker="Your progress in" title={config.name} />
         <Card>
           <EmptyState
             icon={<ChartNoAxesColumn size={22} aria-hidden />}
@@ -95,8 +101,9 @@ export function AnalyticsScreen() {
   return (
     <AppShell>
       <PageHeader
-        title="Analytics"
-        description={`${config.name} · ${submitted.length} test${submitted.length === 1 ? '' : 's'} taken`}
+        kicker="Your progress in"
+        title={config.name}
+        description={`${submitted.length} test${submitted.length === 1 ? '' : 's'} taken`}
         actions={
           submitted.length > 1 && (
             <Segmented<Scope>
@@ -125,7 +132,7 @@ export function AnalyticsScreen() {
         </Card>
 
         <section aria-labelledby="study-next" className="flex animate-rise flex-col gap-4" style={{ animationDelay: '60ms' }}>
-          <h2 id="study-next" className="flex items-center gap-2 font-display text-lg font-semibold">
+          <h2 id="study-next" className="flex items-center gap-2 text-lg font-normal">
             <Lightbulb size={18} aria-hidden className="text-accent" />
             Study next: your weakest topics
           </h2>
@@ -141,7 +148,7 @@ export function AnalyticsScreen() {
         </section>
 
         <Card className="flex animate-rise flex-col gap-4 p-6 sm:p-8" style={{ animationDelay: '120ms' }}>
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+          <h2 className="flex items-center gap-2 text-lg font-normal">
             <TrendingUp size={18} aria-hidden className="text-accent" />
             Score trend
           </h2>
@@ -155,7 +162,7 @@ export function AnalyticsScreen() {
         </Card>
 
         <Card className="animate-rise overflow-hidden" style={{ animationDelay: '180ms' }}>
-          <h2 className="px-6 pt-6 font-display text-lg font-semibold sm:px-8">By section</h2>
+          <h2 className="px-6 pt-6 text-lg font-normal sm:px-8">By section</h2>
           <HeaderRow labels={['Section', 'Accuracy', 'Time / question', 'Score']} />
           <ul className="divide-y divide-border">
             {sections.map((s) => (
@@ -171,14 +178,14 @@ export function AnalyticsScreen() {
           </ul>
         </Card>
 
-        <Card className="animate-rise overflow-hidden" style={{ animationDelay: '240ms' }}>
+        <Card id="topics" className="scroll-mt-24 animate-rise overflow-hidden" style={{ animationDelay: '240ms' }}>
           <div className="flex flex-col gap-4 px-6 pt-6 sm:px-8">
-            <h2 className="font-display text-lg font-semibold">By topic</h2>
+            <h2 className="text-lg font-normal">By topic</h2>
             <Segmented
               label="Section"
               value={topicSection}
               onChange={setTopicSection}
-              options={[{ value: 'all', label: 'All' }, ...config.sections.map((s) => ({ value: s.id, label: s.name }))]}
+              options={[{ value: 'all', label: 'All' }, ...config.sections.map((s) => ({ value: s.id, label: s.shortName }))]}
             />
           </div>
           <HeaderRow labels={['Topic', 'Accuracy', 'Time / question', 'Correct']} />
@@ -239,7 +246,7 @@ function AccuracyCell({ value, label, attempted }: { value: number; label: strin
 
 function WeakTopic({ topic, rank, tip }: { topic: TopicStat; rank: number; tip?: string }) {
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 shadow-e1">
+    <li className="flex flex-col gap-3 relative rounded-lg bg-surface p-5 shadow-e1 glass-edge">
       <div className="flex items-start gap-3">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-xs font-semibold text-accent">
           {rank}

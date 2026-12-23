@@ -17,7 +17,7 @@ import { Timer } from '../components/test/Timer';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Dialog';
-import { FloatingBar } from '../components/ui/FloatingBar';
+import { TopBar } from '../components/ui/TopBar';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/State';
 import { Toast } from '../components/ui/Toast';
@@ -80,6 +80,7 @@ function RunningTest({
 
   const exam = getExam(session.examId)?.config;
   const section = session.paper.sections[session.sectionIndex];
+  const shortName = exam?.sections.find((x) => x.id === section.id)?.shortName ?? section.name;
   const progress = session.sections[session.sectionIndex];
   const qid = currentQuestionId(session);
   const question = session.paper.questions[qid];
@@ -147,31 +148,33 @@ function RunningTest({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FloatingBar className="max-w-6xl pl-2.5">
-        <IconButton label="Save and exit. The timer pauses until you resume." onClick={() => navigate('/')}>
+      <TopBar className="max-w-6xl max-sm:gap-1.5 max-sm:px-3">
+        <IconButton variant="secondary" label="Save and exit. The timer pauses until you resume." onClick={() => navigate('/')}>
           <LogOut size={18} aria-hidden className="-scale-x-100" />
         </IconButton>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 text-center sm:px-3 sm:text-left">
           <p className="truncate text-xs text-text-subtle">{exam?.name ?? 'Mock test'}</p>
-          <h1 className="truncate text-sm font-semibold">{section.name}</h1>
+          <h1 className="truncate text-base font-normal">
+              <span className="max-sm:hidden">{section.name}</span>
+              <span className="sm:hidden">{shortName}</span>
+            </h1>
         </div>
         <Timer remainingMs={progress.remainingMs} totalMs={section.durationMs} />
-        <IconButton label="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)} className="max-sm:hidden">
+        <IconButton variant="secondary" label="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)} className="max-sm:hidden">
           <Keyboard size={18} aria-hidden />
         </IconButton>
-        <IconButton
-          label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+        <IconButton variant="secondary" label={theme === 'dark' ? 'Use the light Sand theme' : 'Use the dark Sage theme'}
           onClick={toggle}
           className="max-sm:hidden"
         >
           {theme === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
         </IconButton>
         {!isDesktop && (
-          <IconButton label="Open question palette (G)" onClick={() => setSheetOpen(true)}>
+          <IconButton variant="secondary" label="Open question palette (G)" onClick={() => setSheetOpen(true)}>
             <LayoutGrid size={18} aria-hidden />
           </IconButton>
         )}
-      </FloatingBar>
+      </TopBar>
 
       {saveError && (
         <div
@@ -183,7 +186,7 @@ function RunningTest({
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pt-6 pb-32 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_calc(var(--spacing)*80)] lg:px-8 lg:pb-12">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pt-2 pb-32 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_calc(var(--spacing)*80)] lg:px-8 lg:pb-12">
         <div className="flex min-w-0 flex-col gap-6">
           <SectionSteps session={session} />
           <Card className="p-6 sm:p-8">
@@ -210,10 +213,10 @@ function RunningTest({
         </div>
 
         {isDesktop && (
-          <aside id="palette" className="self-start lg:sticky lg:top-28">
+          <aside id="palette" className="self-start lg:sticky lg:top-24">
             <Card className="flex flex-col gap-6 p-6">
               <div className="flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">Questions</h2>
+                <h2 className="text-base font-semibold">Questions</h2>
                 <span className="text-xs text-text-subtle tabular">
                   {counts.answered + counts['answered-marked']} of {section.questionIds.length} answered
                 </span>
@@ -225,8 +228,9 @@ function RunningTest({
         )}
       </main>
 
+      {!isDesktop && <div aria-hidden className="fixed inset-x-0 bottom-0 z-10 h-28 fade-bottom" />}
       {!isDesktop && (
-        <div className="fixed inset-x-3 bottom-[max(calc(var(--spacing)*3),env(safe-area-inset-bottom))] z-20 rounded-full border border-border glass-float p-2 shadow-e2">
+        <div className="fixed inset-x-3 bottom-[max(calc(var(--spacing)*3),env(safe-area-inset-bottom))] z-20 rounded-full glass-float glass-edge p-2 shadow-e2">
           <ActionBar
             canGoBack={session.questionIndex > 0}
             canClear={session.draft !== null || response.selected !== null}
@@ -270,7 +274,7 @@ function RunningTest({
 function TestSkeleton() {
   return (
     <div className="flex min-h-dvh flex-col" aria-busy="true" aria-label="Loading test">
-      <Skeleton className="mx-3 mt-3 h-16 rounded-full sm:mx-4 sm:mt-4" />
+      <Skeleton className="mx-4 my-4 h-12 rounded-full" />
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pt-6 lg:grid-cols-[minmax(0,1fr)_calc(var(--spacing)*80)] lg:px-8">
         <div className="flex flex-col gap-6">
           <Skeleton className="h-6" />

@@ -56,7 +56,7 @@ export function QuestionPanel({ question, number, total, response, draft, direct
         )}
       </header>
 
-      <p className="text-lg leading-relaxed font-medium whitespace-pre-line text-text">{question.question}</p>
+      <p className="text-xl leading-relaxed font-normal whitespace-pre-line text-text">{question.question}</p>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="sr-only">Choose one answer</legend>

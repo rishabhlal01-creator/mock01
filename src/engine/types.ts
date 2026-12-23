@@ -17,6 +17,10 @@ export interface Question {
 export interface SectionConfig {
   id: string;
   name: string;
+  /** One word for tight spaces, such as tiles and filters. */
+  shortName: string;
+  /** Tile icon; see src/components/SectionIcon.tsx for the choices. */
+  icon: 'reasoning' | 'awareness' | 'maths' | 'language' | 'general';
   /** Target number of questions. Fewer are used if the bank is smaller. */
   questionCount: number;
   durationMinutes: number;

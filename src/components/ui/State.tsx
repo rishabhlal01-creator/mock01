@@ -16,13 +16,13 @@ function StateBlock({ title, description, action, icon, className, tone }: State
       <div
         className={cn(
           'flex size-14 items-center justify-center rounded-full',
-          tone === 'danger' ? 'bg-danger-subtle text-danger' : 'bg-surface-subtle text-text-subtle',
+          tone === 'danger' ? 'bg-danger-subtle text-danger' : 'bg-surface-subtle text-accent',
         )}
       >
         {icon}
       </div>
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
+        <h2 className="text-lg font-normal">{title}</h2>
         {description && <p className="text-sm text-text-muted">{description}</p>}
       </div>
       {action}

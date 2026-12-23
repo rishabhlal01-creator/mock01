@@ -37,7 +37,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
                 const p = active && payload?.[0]?.payload as TrendPoint | undefined;
                 if (!p) return null;
                 return (
-                  <div className="rounded-md border border-border glass-float px-4 py-3 text-xs shadow-e2">
+                  <div className="rounded-md relative glass-float glass-edge px-4 py-3 text-xs shadow-e2">
                     <p className="mb-1 font-semibold text-text">
                       Attempt {p.number} · {formatShortDate(p.date)}
                     </p>

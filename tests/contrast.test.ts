@@ -37,7 +37,8 @@ const TEXT = ['c-text', 'c-text-muted', 'c-text-subtle', 'c-accent', 'c-success'
 // Pairs whose background is opaque: [foreground, background, minimum ratio].
 const PAIRS: [string, string, number][] = [
   ['c-on-accent', 'c-accent-solid', 4.5],
-  ['c-on-accent', 'c-accent-solid-hover', 4.5],
+  ['c-on-primary', 'c-primary', 4.5],
+  ['c-on-primary', 'c-primary-hover', 4.5],
   ['c-accent', 'c-accent-subtle', 4.5],
   ['c-text', 'c-accent-subtle', 4.5],
   ['c-text', 'c-success-subtle', 4.5],
@@ -63,14 +64,22 @@ describe.each([
   });
 
   // Glass takes on what is behind it, so test each layer over every wash at full strength.
-  describe.each(['c-canvas', 'c-wash-1', 'c-wash-2', 'c-wash-3'])('over %s', (name) => {
-    const card = over(t['c-surface'], t[name]);
+  describe.each([
+    ['canvas', t['c-canvas']],
+    ['beam', t['c-wash-1']],
+    ['page bottom', t['c-wash-2']],
+    ['glow', t['c-wash-3']],
+    ['leaf shadow on canvas', over(t['c-leaf'], t['c-canvas'])],
+    ['leaf shadow on page bottom', over(t['c-leaf'], t['c-wash-2'])],
+  ])('over %s', (_name, under) => {
+    const card = over(t['c-surface'], under);
     const layers: Record<string, string> = {
-      backdrop: t[name],
+      backdrop: under,
       card,
-      'well on backdrop': over(t['c-surface-subtle'], t[name]),
+      'well on backdrop': over(t['c-surface-subtle'], under),
       'well in card': over(t['c-surface-subtle'], card),
       'glass in well': over(t['c-surface'], over(t['c-surface-subtle'], card)),
+      'secondary button in card': over(t['c-secondary'], card),
     };
     it.each(Object.keys(layers))('text is readable on: %s', (layer) => {
       for (const fg of layer.startsWith('well') || layer === 'backdrop' ? TEXT.slice(0, 4) : TEXT) {
@@ -78,11 +87,16 @@ describe.each([
       }
     });
     it('outlines and fills stand out', () => {
-      for (const bg of [t[name], card]) {
+      for (const bg of [under, card]) {
         expect(contrast(t['c-border-strong'], bg)).toBeGreaterThanOrEqual(3);
         expect(contrast(t['c-accent-solid'], bg)).toBeGreaterThanOrEqual(3);
       }
     });
+  });
+
+  it('text is readable on glass over artwork', () => {
+    const pane = over(t['c-overlay-art'], t['c-art-extreme']);
+    for (const fg of ['c-text', 'c-text-muted', 'c-accent']) expect(contrast(t[fg], pane), `${fg} on ${pane}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // Anything can scroll under a floating bar, including solid buttons and dark text.

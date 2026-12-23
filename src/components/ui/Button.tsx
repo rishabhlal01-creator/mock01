@@ -4,8 +4,8 @@ import { cn } from '../../lib/cn';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-glow',
-  secondary: 'bg-surface text-text border border-border hover:border-border-strong shadow-e0',
+  primary: 'bg-primary text-on-primary shadow-glow hover:bg-primary-hover',
+  secondary: 'bg-secondary text-text shadow-e0 glass-edge hover:bg-surface-sunken',
   ghost: 'text-text-muted hover:bg-surface-subtle hover:text-text',
   danger: 'bg-danger-subtle text-danger hover:bg-danger hover:text-on-status',
 };
@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
 /** Button styling, also used for links that look like buttons. */
 export function buttonClass(variant: Variant = 'secondary', className?: string) {
   return cn(
-    'inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap',
+    'relative inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap',
     'transition-[background-color,border-color,color,transform] duration-(--m-fast) ease-standard select-none active:scale-(--m-press-scale)',
     'disabled:pointer-events-none disabled:opacity-50',
     variants[variant],
@@ -56,7 +56,7 @@ export function IconButton({ label, variant = 'ghost', className, children, type
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-touch shrink-0 items-center justify-center rounded-full',
+        'relative inline-flex size-touch shrink-0 items-center justify-center rounded-full',
         'transition-[background-color,border-color,color,transform] duration-(--m-fast) ease-standard active:scale-(--m-press-scale)',
         'disabled:pointer-events-none disabled:opacity-50',
         variants[variant],

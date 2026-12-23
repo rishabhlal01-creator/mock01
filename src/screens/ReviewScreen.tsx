@@ -70,6 +70,8 @@ export function ReviewScreen() {
 
   const session = state.data;
   const examName = getExam(session.examId)?.config.name ?? session.examId;
+  const short = (id: string, name: string) =>
+    getExam(session.examId)?.config.sections.find((s) => s.id === id)?.shortName ?? name;
   const all = items(session);
   const show = (params.get('show') as Show) || 'all';
   const section = params.get('section') || 'all';
@@ -92,7 +94,8 @@ export function ReviewScreen() {
   return (
     <AppShell width="narrow">
       <PageHeader
-        title="Review answers"
+        kicker="Look back at"
+        title="Your answers"
         description={`${examName} · ${formatDate(session.submittedAt ?? session.createdAt)}`}
         actions={
           <Link to={`/result/${session.id}`} className={buttonClass('ghost')}>
@@ -109,11 +112,11 @@ export function ReviewScreen() {
           onChange={(v) => set('section', v)}
           options={[
             { value: 'all', label: 'All sections' },
-            ...session.paper.sections.map((s) => ({ value: s.id, label: s.name })),
+            ...session.paper.sections.map((s) => ({ value: s.id, label: short(s.id, s.name) })),
           ]}
         />
       </div>
-      <div className="sticky top-22 z-10 mb-6 rounded-full border border-border glass-float shadow-e2 sm:top-24">
+      <div className="sticky top-20 z-10 mb-6 rounded-full glass-float glass-edge shadow-e2">
         <Segmented<Show>
           label="Show"
           value={show}

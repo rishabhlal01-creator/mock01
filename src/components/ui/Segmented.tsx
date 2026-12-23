@@ -48,7 +48,7 @@ export function Segmented<T extends string>({
         {thumb && (
           <span
             aria-hidden
-            className="absolute inset-y-1 left-0 rounded-full border border-border bg-surface shadow-e0 transition-[transform,width] duration-(--m-slow) ease-standard"
+            className="absolute inset-y-1 left-0 rounded-full bg-secondary shadow-e0 glass-edge transition-[transform,width] duration-(--m-slow) ease-standard"
             style={{ transform: `translateX(${thumb.x}px)`, width: thumb.width }}
           />
         )}

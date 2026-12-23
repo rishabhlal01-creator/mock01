@@ -1,76 +1,150 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { ChartNoAxesColumn, House, Moon, Sun } from 'lucide-react';
+import { ArrowRight, ChartNoAxesColumn, House, Moon, Sun } from 'lucide-react';
 import { exams } from '../../config/exams';
 import { useTheme } from '../../hooks/useTheme';
 import { cn } from '../../lib/cn';
 import { IconButton } from './Button';
-import { FloatingBar } from './FloatingBar';
 import { Logo } from './Logo';
+import { TopBar } from './TopBar';
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-(--m-fast)',
-    isActive ? 'bg-accent-subtle text-accent' : 'text-text-muted hover:bg-surface-subtle hover:text-text',
-  );
+const LINKS = [
+  { to: '/', label: 'Home', Icon: House },
+  { to: `/analytics/${exams[0].config.id}`, label: 'Analytics', Icon: ChartNoAxesColumn },
+];
 
-/** Header and page frame for every screen except the test itself. */
-export function AppShell({ children, width = 'default' }: { children: ReactNode; width?: 'default' | 'narrow' }) {
+/** Page frame for every screen except the test: header, content, and a dock of glass controls on phones. */
+export function AppShell({
+  children,
+  width = 'default',
+  dock = true,
+}: {
+  children: ReactNode;
+  width?: 'default' | 'narrow';
+  /** Hide the phone dock on screens that bring their own bottom action. */
+  dock?: boolean;
+}) {
   const { theme, toggle } = useTheme();
   return (
     <div className="flex min-h-dvh flex-col">
-      <FloatingBar className="max-w-5xl pl-4">
+      <TopBar className="max-w-5xl">
         <Link to="/" className="inline-flex min-h-touch items-center rounded-full">
           <Logo />
           <span className="sr-only">, home</span>
         </Link>
         <span className="flex-1" />
-        <nav aria-label="Main" className="flex items-center gap-1">
-          <NavLink to="/" end className={navClass}>
-            <House size={16} aria-hidden />
-            <span className="max-sm:sr-only">Home</span>
-          </NavLink>
-          <NavLink to={`/analytics/${exams[0].config.id}`} className={navClass}>
-            <ChartNoAxesColumn size={16} aria-hidden />
-            <span className="max-sm:sr-only">Analytics</span>
-          </NavLink>
+        <nav aria-label="Main" className="flex gap-2 max-sm:hidden">
+          {LINKS.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) =>
+                cn(
+                  'relative inline-flex min-h-touch items-center gap-2 rounded-full px-5 text-sm font-medium glass-edge transition-colors duration-(--m-fast)',
+                  isActive ? 'bg-accent-subtle text-accent' : 'bg-secondary text-text hover:bg-surface-sunken',
+                )
+              }
+            >
+              <Icon size={16} strokeWidth={1.75} aria-hidden />
+              {label}
+            </NavLink>
+          ))}
         </nav>
-        <IconButton label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={toggle}>
-          {theme === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+        <IconButton
+          variant="secondary"
+          label={theme === 'dark' ? 'Use the light Sand theme' : 'Use the dark Sage theme'}
+          onClick={toggle}
+        >
+          {theme === 'dark' ? (
+            <Sun size={18} strokeWidth={1.75} aria-hidden />
+          ) : (
+            <Moon size={18} strokeWidth={1.75} aria-hidden />
+          )}
         </IconButton>
-      </FloatingBar>
+      </TopBar>
       <main
         className={cn(
-          'mx-auto w-full flex-1 px-4 pt-10 pb-8 lg:px-8 lg:pt-14 lg:pb-12',
+          'mx-auto w-full flex-1 px-4 pt-4 pb-8 lg:px-8 lg:pt-8 lg:pb-12',
           width === 'narrow' ? 'max-w-3xl' : 'max-w-5xl',
         )}
       >
         {children}
       </main>
-      <footer className="mx-auto w-full max-w-5xl px-4 py-8 text-xs text-text-subtle lg:px-8">
+      <footer
+        className={cn(
+          'mx-auto w-full max-w-5xl px-4 pt-8 text-xs text-text-subtle lg:px-8',
+          dock ? 'pb-28 sm:pb-8' : 'pb-8',
+        )}
+      >
         Free and open source. Your answers stay in this browser. Not affiliated with any exam body.
       </footer>
+      {dock && <Dock />}
     </div>
   );
 }
 
-/** Page title block used at the top of each screen. */
+function Dock() {
+  const testLink = exams.length === 1 ? `/exam/${exams[0].config.id}` : '/';
+  return (
+    <>
+      <div aria-hidden className="fixed inset-x-0 bottom-0 z-10 h-28 fade-bottom sm:hidden" />
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-4 bottom-[max(calc(var(--spacing)*4),env(safe-area-inset-bottom))] z-20 flex gap-2 sm:hidden"
+      >
+        {LINKS.map(({ to, label, Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            aria-label={label}
+            className={({ isActive }) =>
+              cn(
+                'relative flex size-14 shrink-0 items-center justify-center rounded-full shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)',
+                isActive ? 'text-accent' : 'text-text',
+              )
+            }
+          >
+            {({ isActive }) => <Icon size={20} strokeWidth={isActive ? 2.25 : 1.5} aria-hidden />}
+          </NavLink>
+        ))}
+        <Link
+          to={testLink}
+          className="relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pr-1.5 pl-6 text-sm font-medium shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)"
+        >
+          Take a test
+          <span className="flex size-11 items-center justify-center rounded-full bg-accent-solid text-on-accent">
+            <ArrowRight size={18} aria-hidden />
+          </span>
+        </Link>
+      </nav>
+    </>
+  );
+}
+
+/** Page title in two tones: a quiet first line, then the title itself. */
 export function PageHeader({
+  kicker,
   title,
   description,
   actions,
 }: {
+  kicker?: string;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h1 className="text-3xl font-light sm:text-4xl">
+          {kicker && <span className="block text-text-subtle">{kicker} </span>}
+          <span className={kicker ? 'block font-normal' : undefined}>{title}</span>
+        </h1>
         {description && <p className="text-sm text-text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
