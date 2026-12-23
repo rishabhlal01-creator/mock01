@@ -65,7 +65,7 @@ export function InstructionsScreen() {
 
       <div className="flex flex-col gap-6">
         {sampleSmaller && (
-          <p className="flex animate-rise items-start gap-3 rounded-lg bg-accent-subtle p-4 text-sm text-text">
+          <p className="flex animate-rise items-start gap-3 rounded-md bg-accent-subtle p-4 text-sm text-text">
             <Info size={18} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span>
               This is a sample set of {counts?.reduce((a, b) => a + b, 0)} questions. The full pattern has{' '}
@@ -76,7 +76,7 @@ export function InstructionsScreen() {
 
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
-            <caption className="px-6 pt-6 pb-2 text-left text-base font-semibold">Pattern</caption>
+            <caption className="px-6 pt-6 pb-2 text-left font-display text-lg font-semibold">Pattern</caption>
             <thead>
               <tr className="text-left text-xs text-text-muted">
                 <th scope="col" className="px-6 py-2 font-medium">Section</th>
@@ -94,7 +94,7 @@ export function InstructionsScreen() {
                   <td className="px-2 py-3 text-right tabular">
                     {counts ? counts[i] : <Skeleton className="ml-auto h-4 w-6" />}
                   </td>
-                  <td className="px-6 py-3 text-right tabular">{s.durationMinutes} min</td>
+                  <td className="px-6 py-3 text-right whitespace-nowrap tabular">{s.durationMinutes} min</td>
                 </tr>
               ))}
             </tbody>
@@ -102,14 +102,14 @@ export function InstructionsScreen() {
               <tr className="font-semibold">
                 <td className="px-6 py-3">Total</td>
                 <td className="px-2 py-3 text-right tabular">{counts?.reduce((a, b) => a + b, 0)}</td>
-                <td className="px-6 py-3 text-right tabular">{totalMinutes} min</td>
+                <td className="px-6 py-3 text-right whitespace-nowrap tabular">{totalMinutes} min</td>
               </tr>
             </tfoot>
           </table>
         </Card>
 
         <Card className="flex flex-col gap-4 p-6">
-          <h2 className="text-base font-semibold">Marking</h2>
+          <h2 className="font-display text-lg font-semibold">Marking</h2>
           <ul className="grid gap-3 sm:grid-cols-3">
             {[
               { label: 'Correct', value: `+${config.marking.correct}`, Icon: Check, tone: 'bg-success-subtle text-success' },
@@ -128,7 +128,7 @@ export function InstructionsScreen() {
         </Card>
 
         <Card className="flex flex-col gap-4 p-6">
-          <h2 className="text-base font-semibold">How the test works</h2>
+          <h2 className="font-display text-lg font-semibold">How the test works</h2>
           <ul className="flex flex-col gap-3">
             {RULES.map((r) => (
               <li key={r} className="flex gap-3 text-sm text-text-muted">
@@ -141,11 +141,11 @@ export function InstructionsScreen() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="flex flex-col gap-4 p-6">
-            <h2 className="text-base font-semibold">Question palette</h2>
+            <h2 className="font-display text-lg font-semibold">Question palette</h2>
             <PaletteLegend />
           </Card>
           <Card className="flex flex-col gap-4 p-6">
-            <h2 className="text-base font-semibold">Keyboard</h2>
+            <h2 className="font-display text-lg font-semibold">Keyboard</h2>
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm text-text-muted">
               {[
                 [['1–4'], 'Choose an option'],
@@ -167,7 +167,7 @@ export function InstructionsScreen() {
           </Card>
         </div>
 
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t border-border bg-canvas/90 px-4 py-4 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
+        <div className="z-10 flex flex-wrap items-center justify-end gap-2 max-sm:sticky max-sm:bottom-3 max-sm:rounded-lg max-sm:border max-sm:border-border max-sm:p-2 max-sm:shadow-e2 max-sm:glass-float max-sm:*:flex-1">
           {inProgress && (
             <Button onClick={() => navigate(`/test/${inProgress.id}`)}>Resume unfinished test</Button>
           )}

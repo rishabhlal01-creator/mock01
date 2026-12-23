@@ -11,6 +11,7 @@ import { AppShell, PageHeader } from '../components/ui/AppShell';
 import { OutcomeBar } from '../components/ui/Bars';
 import { buttonClass } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { Ring } from '../components/ui/Ring';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Stat } from '../components/ui/Stat';
 import { EmptyState, ErrorState } from '../components/ui/State';
@@ -65,18 +66,21 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
 
       <div className="flex flex-col gap-6">
         <Card className="grid animate-rise gap-8 p-6 sm:p-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="flex flex-col gap-6">
-            <div>
-              <p className="text-sm font-medium text-text-muted">Score</p>
-              <p className="flex items-baseline gap-2">
-                <span className="text-5xl font-semibold tracking-tight tabular" aria-hidden>
-                  {formatScore(shown === overall.score ? shown : Math.round(shown))}
-                </span>
-                <span className="sr-only">{formatScore(overall.score)}</span>
-                <span className="text-xl text-text-subtle tabular">/ {overall.maxScore}</span>
+          <div className="flex flex-col items-center gap-8 sm:flex-row">
+            <Ring value={shown / overall.maxScore} className="size-48">
+              <p className="font-display text-4xl font-semibold tabular" aria-hidden>
+                {formatScore(shown === overall.score ? shown : Math.round(shown))}
               </p>
+              <p className="text-sm text-text-muted tabular" aria-hidden>
+                out of {overall.maxScore}
+              </p>
+              <p className="sr-only">
+                Score: {formatScore(overall.score)} out of {overall.maxScore}
+              </p>
+            </Ring>
+            <div className="w-full min-w-0 flex-1">
+              <OutcomeBar counts={overall} />
             </div>
-            <OutcomeBar counts={overall} />
           </div>
           <dl className="grid grid-cols-2 gap-6 border-border md:border-l md:pl-8">
             <Stat label="Accuracy" value={formatPercent(overall.accuracy)} note="of answered questions" />
@@ -88,7 +92,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
 
         <Card className="flex animate-rise flex-col gap-4 p-6 sm:p-8" style={{ animationDelay: '80ms' }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <Lightbulb size={18} aria-hidden className="text-accent" />
               Study next
             </h2>
@@ -114,7 +118,7 @@ function Result({ session, exam }: { session: Session; exam: ExamEntry }) {
         </Card>
 
         <Card className="animate-rise overflow-hidden" style={{ animationDelay: '160ms' }}>
-          <h2 className="px-6 pt-6 text-base font-semibold sm:px-8">By section</h2>
+          <h2 className="px-6 pt-6 font-display text-lg font-semibold sm:px-8">By section</h2>
           <ul className="divide-y divide-border">
             {sections.map((s) => (
               <li key={s.id} className="grid gap-3 px-6 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_calc(var(--spacing)*20)] sm:items-center sm:gap-6 sm:px-8">

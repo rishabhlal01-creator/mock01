@@ -125,7 +125,7 @@ export function AnalyticsScreen() {
         </Card>
 
         <section aria-labelledby="study-next" className="flex animate-rise flex-col gap-4" style={{ animationDelay: '60ms' }}>
-          <h2 id="study-next" className="flex items-center gap-2 text-base font-semibold">
+          <h2 id="study-next" className="flex items-center gap-2 font-display text-lg font-semibold">
             <Lightbulb size={18} aria-hidden className="text-accent" />
             Study next: your weakest topics
           </h2>
@@ -141,7 +141,7 @@ export function AnalyticsScreen() {
         </section>
 
         <Card className="flex animate-rise flex-col gap-4 p-6 sm:p-8" style={{ animationDelay: '120ms' }}>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
             <TrendingUp size={18} aria-hidden className="text-accent" />
             Score trend
           </h2>
@@ -155,7 +155,7 @@ export function AnalyticsScreen() {
         </Card>
 
         <Card className="animate-rise overflow-hidden" style={{ animationDelay: '180ms' }}>
-          <h2 className="px-6 pt-6 text-base font-semibold sm:px-8">By section</h2>
+          <h2 className="px-6 pt-6 font-display text-lg font-semibold sm:px-8">By section</h2>
           <HeaderRow labels={['Section', 'Accuracy', 'Time / question', 'Score']} />
           <ul className="divide-y divide-border">
             {sections.map((s) => (
@@ -173,7 +173,7 @@ export function AnalyticsScreen() {
 
         <Card className="animate-rise overflow-hidden" style={{ animationDelay: '240ms' }}>
           <div className="flex flex-col gap-4 px-6 pt-6 sm:px-8">
-            <h2 className="text-base font-semibold">By topic</h2>
+            <h2 className="font-display text-lg font-semibold">By topic</h2>
             <Segmented
               label="Section"
               value={topicSection}

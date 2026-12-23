@@ -27,9 +27,9 @@ export function Timer({ remainingMs, totalMs }: { remainingMs: number; totalMs: 
   return (
     <div
       className={cn(
-        'inline-flex h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold tabular',
+        'inline-flex h-touch shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tabular',
         'transition-colors duration-(--m-slow) ease-standard',
-        warn ? 'border-transparent bg-warning-subtle text-warning' : 'border-border bg-surface text-text',
+        warn ? 'bg-warning-subtle text-warning' : 'bg-surface-subtle text-text shadow-well',
       )}
     >
       <Ring fraction={fraction} className={cn(critical && 'animate-blink')} />

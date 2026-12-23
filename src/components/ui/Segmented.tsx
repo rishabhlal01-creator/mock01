@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 
 export interface SegmentOption<T extends string> {
@@ -7,7 +7,10 @@ export interface SegmentOption<T extends string> {
   count?: number;
 }
 
-/** A row of mutually exclusive choices, built on native radios for keyboard support. */
+/**
+ * A row of mutually exclusive choices, built on native radios for keyboard
+ * support. A glass thumb slides and stretches to the chosen one.
+ */
 export function Segmented<T extends string>({
   label,
   options,
@@ -20,28 +23,51 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   const name = useId();
+  const row = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const place = () => {
+      const active = el.querySelector<HTMLElement>('label:has(:checked)');
+      if (active) setThumb({ x: active.offsetLeft, width: active.offsetWidth });
+    };
+    place();
+    // Labels change size when the font loads, counts change or the screen resizes.
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(place);
+    for (const l of el.querySelectorAll('label')) ro.observe(l);
+    return () => ro.disconnect();
+  }, [value, options.length]);
+
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <div className="flex gap-1 overflow-x-auto rounded-lg bg-surface-subtle p-1">
+      <div ref={row} className="relative flex gap-1 overflow-x-auto rounded-full bg-surface-subtle p-1 shadow-well [scrollbar-width:none]">
+        {thumb && (
+          <span
+            aria-hidden
+            className="absolute inset-y-1 left-0 rounded-full border border-border bg-surface shadow-e0 transition-[transform,width] duration-(--m-slow) ease-standard"
+            style={{ transform: `translateX(${thumb.x}px)`, width: thumb.width }}
+          />
+        )}
         {options.map((o) => {
           const active = o.value === value;
           return (
             <label
               key={o.value}
               className={cn(
-                'relative flex min-h-touch min-w-touch shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap',
-                'transition-[background-color,color,box-shadow] duration-(--m-base) ease-standard',
-                'has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-focus',
-                active ? 'bg-surface text-text shadow-e1 dark:bg-surface-sunken' : 'text-text-muted hover:text-text',
+                'relative flex min-h-touch min-w-touch shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap',
+                'transition-colors duration-(--m-base) ease-standard',
+                'has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus',
+                active ? 'text-text' : 'text-text-muted hover:text-text',
               )}
             >
               <input type="radio" name={name} className="sr-only" checked={active} onChange={() => onChange(o.value)} />
               {o.label}
               {o.count !== undefined && (
-                <span className={cn('rounded-full px-1.5 text-xs tabular', active ? 'bg-accent-subtle text-accent' : 'bg-surface-sunken text-text-muted')}>
-                  {o.count}
-                </span>
+                <span className={cn('rounded-full px-1.5 text-xs tabular', active && 'bg-accent-subtle text-accent')}>{o.count}</span>
               )}
             </label>
           );

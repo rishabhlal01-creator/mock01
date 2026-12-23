@@ -15,14 +15,14 @@ function StateBlock({ title, description, action, icon, className, tone }: State
     <div role={tone === 'danger' ? 'alert' : undefined} className={cn('mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-16 text-center', className)}>
       <div
         className={cn(
-          'flex size-12 items-center justify-center rounded-full',
+          'flex size-14 items-center justify-center rounded-full',
           tone === 'danger' ? 'bg-danger-subtle text-danger' : 'bg-surface-subtle text-text-subtle',
         )}
       >
         {icon}
       </div>
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="font-display text-lg font-semibold">{title}</h2>
         {description && <p className="text-sm text-text-muted">{description}</p>}
       </div>
       {action}

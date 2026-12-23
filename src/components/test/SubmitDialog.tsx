@@ -43,7 +43,7 @@ export function SubmitDialog({ open, onClose, onConfirm, isLast, sectionName, re
           )}
         </p>
         <PaletteLegend counts={counts} />
-        <p className="flex items-start gap-2 rounded-md bg-surface-subtle p-3 text-sm text-text-muted">
+        <p className="flex items-start gap-2 rounded-md bg-surface-subtle p-4 text-sm text-text-muted">
           <Lock size={16} aria-hidden className="mt-0.5 shrink-0" />
           {isLast
             ? 'This ends the test. You can then see your score and review every answer.'

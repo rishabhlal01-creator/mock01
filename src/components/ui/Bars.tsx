@@ -11,7 +11,7 @@ export function Meter({ value, label, className }: { value: number; label: strin
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
-      className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-sunken', className)}
+      className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-sunken shadow-well', className)}
     >
       <div
         className="h-full origin-left animate-grow rounded-full bg-accent-solid"
@@ -55,7 +55,7 @@ export function OutcomeBar({ counts, legend = true }: { counts: Counts; legend?:
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
           {OUTCOMES.map(({ key, label, fill, Icon }) => (
             <li key={key} className="flex items-center gap-2">
-              <span className={cn('flex size-4 items-center justify-center rounded-full text-surface', fill)}>
+              <span className={cn('flex size-4 items-center justify-center rounded-full text-on-status', fill)}>
                 <Icon size={10} strokeWidth={3.5} aria-hidden />
               </span>
               {label}

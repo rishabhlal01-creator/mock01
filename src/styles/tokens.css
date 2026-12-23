@@ -3,84 +3,127 @@
  * elevation and motion values live. Components use them through the
  * Tailwind theme in index.css, never directly as hex or px values.
  *
- * Contrast pairs are checked by tests/contrast.test.ts (WCAG AA).
+ * The look is glass on soft light. Surfaces are translucent and sit on a
+ * backdrop of three colour washes. Two rules keep it readable and fast:
+ *   - tests/contrast.test.ts checks text on every surface over the
+ *     strongest point of every wash (WCAG AA), so write colours as hex,
+ *     with alpha as the last two digits;
+ *   - only layers that content scrolls under (`glass-float`) use real blur.
  */
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Colour: warm neutrals */
-  --c-canvas: #faf9f7;          /* page background */
-  --c-surface: #ffffff;         /* cards, panels */
-  --c-surface-subtle: #f4f2ee;  /* hover, secondary fills */
-  --c-surface-sunken: #ebe8e2;  /* pressed, tracks */
-  --c-border: #e4e0d8;
-  --c-border-strong: #8c857a;   /* outlines that must be seen (3:1) */
-  --c-text: #1f1d1a;
-  --c-text-muted: #57524a;
-  --c-text-subtle: #6e685e;
+  /* Backdrop */
+  --c-canvas: #f1f4fb;
+  --c-wash-1: #c3dcff;          /* sky */
+  --c-wash-2: #c4efe9;          /* aqua */
+  --c-wash-3: #ffdccb;          /* peach */
 
-  /* Colour: one indigo accent */
-  --c-accent: #4338ca;          /* text, icons, outlines on light surfaces */
-  --c-accent-solid: #4f46e5;    /* filled buttons and chips */
-  --c-accent-solid-hover: #4338ca;
+  /* Glass */
+  --c-surface: #ffffffa8;         /* cards, options, secondary buttons */
+  --c-surface-subtle: #3b66c414;  /* wells, hover, quiet fills */
+  --c-surface-sunken: #3b66c426;  /* tracks, skeletons */
+  --c-overlay: #f8faffdb;         /* floating bars, dialogs (blurred) */
+  --c-solid: #ffffff;             /* where see-through would confuse */
+  --c-border: #1b2a4e1f;
+  --c-border-strong: #66708b;     /* outlines that must be seen (3:1) */
+
+  --c-text: #10162a;
+  --c-text-muted: #3a4359;
+  --c-text-subtle: #485167;
+
+  /* One accent: cobalt */
+  --c-accent: #1f42c8;          /* text, icons, outlines */
+  --c-accent-solid: #2f5af5;    /* filled buttons and chips */
+  --c-accent-solid-hover: #2348d6;
   --c-on-accent: #ffffff;
-  --c-accent-subtle: #eef0fe;   /* tinted backgrounds */
-  --c-focus: #4f46e5;
+  --c-accent-subtle: #dfe8ff;
+  --c-focus: #1f42c8;
 
-  /* Colour: status */
-  --c-success: #1c6e45;
-  --c-success-subtle: #e6f3eb;
-  --c-danger: #b42318;
-  --c-danger-subtle: #fcecea;
-  --c-warning: #7f5300;
-  --c-warning-subtle: #fbf0d9;
+  /* Status, always paired with an icon or word */
+  --c-success: #0b6644;
+  --c-success-subtle: #d9f3e6;
+  --c-danger: #b3203a;
+  --c-danger-subtle: #ffe3e6;
+  --c-warning: #7a4a00;
+  --c-warning-subtle: #ffedc7;
+  --c-on-status: #ffffff;       /* icons on solid status colours */
 
-  --c-scrim: rgb(31 29 26 / 0.4);
+  --c-scrim: #1b2a4e52;
 
-  /* Elevation */
-  --e-1: 0 1px 2px rgb(31 29 26 / 0.06), 0 0 0 1px rgb(31 29 26 / 0.04);
-  --e-2: 0 4px 12px rgb(31 29 26 / 0.08), 0 1px 2px rgb(31 29 26 / 0.06);
-  --e-3: 0 16px 40px rgb(31 29 26 / 0.16), 0 2px 6px rgb(31 29 26 / 0.08);
+  /* Elevation: a lit top edge plus a soft, cool shadow */
+  --e-0: inset 0 1px 0 #ffffffcc, 0 1px 2px #1b2a4e1a;
+  --e-1: inset 0 1px 0 #ffffffe6, 0 1px 2px #1b2a4e0d, 0 12px 32px -16px #1b2a4e2e;
+  --e-2: inset 0 1px 0 #ffffffe6, 0 2px 4px #1b2a4e0d, 0 16px 40px -12px #1b2a4e38;
+  --e-3: inset 0 1px 0 #ffffffe6, 0 32px 80px -16px #1b2a4e66;
+  --e-well: inset 0 1px 3px #1b2a4e1f;
+  --e-glow: inset 0 1px 0 #ffffff52, 0 8px 20px -8px #2f5af599;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --c-canvas: #161513;
-  --c-surface: #1e1d1a;
-  --c-surface-subtle: #262421;
-  --c-surface-sunken: #2f2d29;
-  --c-border: #36332e;
-  --c-border-strong: #807a70;
-  --c-text: #eeebe5;
-  --c-text-muted: #b8b2a8;
-  --c-text-subtle: #9a948a;
+  --c-canvas: #0a0e1a;
+  --c-wash-1: #182c66;
+  --c-wash-2: #0a323d;
+  --c-wash-3: #391f33;
 
-  --c-accent: #a5abfb;
-  --c-accent-solid: #8b93f8;
-  --c-accent-solid-hover: #a5abfb;
-  --c-on-accent: #15142b;
-  --c-accent-subtle: #25264a;
-  --c-focus: #a5abfb;
+  --c-surface: #ffffff0f;
+  --c-surface-subtle: #ffffff0f;
+  --c-surface-sunken: #ffffff1f;
+  --c-overlay: #131a2ce0;
+  --c-solid: #161d30;
+  --c-border: #ffffff1f;
+  --c-border-strong: #8c97b5;
 
-  --c-success: #6fcf97;
-  --c-success-subtle: #1b3326;
-  --c-danger: #f4978e;
-  --c-danger-subtle: #3d1f1c;
-  --c-warning: #e8b85a;
-  --c-warning-subtle: #3a2e14;
+  --c-text: #f1f4fc;
+  --c-text-muted: #ced5e6;
+  --c-text-subtle: #bdc5da;
 
-  --c-scrim: rgb(0 0 0 / 0.6);
+  --c-accent: #b3c6ff;
+  --c-accent-solid: #86a4ff;
+  --c-accent-solid-hover: #a3baff;
+  --c-on-accent: #0a1230;
+  --c-accent-subtle: #1d2b5c;
+  --c-focus: #b3c6ff;
 
-  --e-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --e-2: 0 4px 12px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.05);
-  --e-3: 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --c-success: #74dcab;
+  --c-success-subtle: #11382c;
+  --c-danger: #ffb5bd;
+  --c-danger-subtle: #451c28;
+  --c-warning: #f5c66b;
+  --c-warning-subtle: #3d2d10;
+  --c-on-status: #0a0e1a;
+
+  --c-scrim: #04060ca6;
+
+  --e-0: inset 0 1px 0 #ffffff1f, 0 1px 2px #00000066;
+  --e-1: inset 0 1px 0 #ffffff1f, 0 16px 40px -20px #000000b3;
+  --e-2: inset 0 1px 0 #ffffff29, 0 16px 40px -12px #000000b3;
+  --e-3: inset 0 1px 0 #ffffff29, 0 32px 80px -16px #000000e6;
+  --e-well: inset 0 1px 3px #00000066;
+  --e-glow: inset 0 1px 0 #ffffff66, 0 8px 24px -8px #86a4ff80;
+}
+
+/* Opaque and plain for people who ask for less transparency or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  [data-theme] {
+    --c-wash-1: var(--c-canvas);
+    --c-wash-2: var(--c-canvas);
+    --c-wash-3: var(--c-canvas);
+    --c-surface: var(--c-solid);
+    --c-overlay: var(--c-solid);
+    --c-border: var(--c-border-strong);
+  }
 }
 
 :root {
-  /* Type: Inter, 1.125-ish scale, line heights on the 4 px grid */
+  /* Type: Inter to read, Plus Jakarta Sans for headings and big numbers.
+     Line heights sit on the 4 px grid. */
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
@@ -102,20 +145,24 @@
   --space-unit: 0.25rem;
   --size-touch: 2.75rem; /* 44 px minimum touch target */
 
-  /* Radius */
-  --r-sm: 0.375rem;  /* 6 px: chips, inputs */
-  --r-md: 0.5rem;    /* 8 px: buttons */
-  --r-lg: 0.75rem;   /* 12 px: cards */
-  --r-xl: 1rem;      /* 16 px: sheets, dialogs */
+  /* Radius: controls are pills, content is softly rounded */
+  --r-xs: 0.375rem;  /* 6 px: keys, legend swatches */
+  --r-sm: 0.625rem;  /* 10 px: palette squares (must not look like circles) */
+  --r-md: 1rem;      /* 16 px: options, inner panels */
+  --r-lg: 1.5rem;    /* 24 px: cards */
+  --r-xl: 2rem;      /* 32 px: sheets, dialogs */
   --r-full: 9999px;
+
+  /* Blur behind floating glass */
+  --blur-glass: 20px;
 
   /* Motion: subtle and quick */
   --m-fast: 120ms;
   --m-base: 200ms;
-  --m-slow: 280ms;
+  --m-slow: 320ms;
   --m-ease: cubic-bezier(0.2, 0, 0, 1);
   --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* slight overshoot for pops */
-  --m-press-scale: 0.97;  /* buttons shrink this much while pressed */
+  --m-press-scale: 0.96;  /* buttons shrink this much while pressed */
   --m-shift: 0.5rem;      /* distance content slides when it enters */
 }
 

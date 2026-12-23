@@ -13,7 +13,7 @@ export function Toast({ message, icon, onDone, ms = 4000 }: { message: string | 
       {message && (
         <div
           key={message}
-          className="flex animate-scale-in items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-text shadow-e2"
+          className="flex animate-scale-in items-center gap-2 rounded-full glass-float border border-border px-4 py-2 text-sm font-medium text-text shadow-e2"
         >
           {icon}
           {message}

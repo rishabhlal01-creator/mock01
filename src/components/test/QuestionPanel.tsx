@@ -66,11 +66,11 @@ export function QuestionPanel({ question, number, total, response, draft, direct
             <label
               key={i}
               className={cn(
-                'group relative flex min-h-touch cursor-pointer items-center gap-4 rounded-lg border px-4 py-3',
+                'group relative flex min-h-touch cursor-pointer items-center gap-4 rounded-md border px-4 py-3',
                 'transition-[background-color,border-color,box-shadow,transform] duration-(--m-base) ease-standard',
                 checked
-                  ? 'border-accent bg-accent-subtle shadow-e1'
-                  : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle',
+                  ? 'border-accent bg-accent-subtle shadow-e0'
+                  : 'border-border bg-surface shadow-e0 hover:-translate-y-px hover:border-border-strong',
                 'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
               )}
             >
@@ -109,7 +109,7 @@ export function QuestionPanel({ question, number, total, response, draft, direct
       >
         {unsaved && (
           <>
-            <CircleDot size={14} aria-hidden className="animate-blink" />
+            <CircleDot size={14} aria-hidden className="shrink-0 animate-blink" />
             Not saved yet. Use Save &amp; Next or Mark for Review to keep this answer.
           </>
         )}

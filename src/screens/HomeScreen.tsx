@@ -9,6 +9,7 @@ import { useExamCounts } from '../hooks/useExamCounts';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { formatClock, formatDate, formatPercent, formatScore } from '../lib/format';
 import { deleteAttempt } from '../storage/db';
+import { HeroArt } from '../components/HeroArt';
 import { AppShell } from '../components/ui/AppShell';
 import { OutcomeBar } from '../components/ui/Bars';
 import { Button } from '../components/ui/Button';
@@ -28,24 +29,32 @@ export function HomeScreen() {
 
   return (
     <AppShell>
-      <section className="mb-12 flex flex-col gap-4">
-        <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          Practise like it's the real exam. Then know exactly what to study next.
-        </h1>
-        <p className="max-w-xl text-base text-text-muted">
-          Timed mock tests with section locking and negative marking, followed by a clear list of your weakest topics.
-          Free, private, and it works offline.
-        </p>
-        {install && (
-          <Button variant="secondary" className="self-start" icon={<Download size={16} aria-hidden />} onClick={install}>
-            Install app
-          </Button>
-        )}
+      <section className="mb-14 flex items-center justify-between gap-12">
+        <div className="flex flex-col gap-5">
+          <h1 className="max-w-2xl text-3xl font-semibold text-balance sm:text-4xl lg:text-5xl">
+            Practise like it's the real exam. Then know exactly what to study next.
+          </h1>
+          <p className="max-w-xl text-base text-text-muted">
+            Timed mock tests with section locking and negative marking, followed by a clear list of your weakest topics.
+            Free, private, and it works offline.
+          </p>
+          {install && (
+            <Button
+              variant="secondary"
+              className="self-start"
+              icon={<Download size={16} aria-hidden />}
+              onClick={install}
+            >
+              Install app
+            </Button>
+          )}
+        </div>
+        <HeroArt />
       </section>
 
       {inProgress.length > 0 && (
         <section aria-labelledby="resume" className="mb-12 flex flex-col gap-4">
-          <h2 id="resume" className="text-sm font-semibold text-text-muted">
+          <h2 id="resume" className="font-display text-lg font-semibold">
             Continue where you left off
           </h2>
           {inProgress.map((a) => (
@@ -55,7 +64,7 @@ export function HomeScreen() {
       )}
 
       <section aria-labelledby="exams" className="mb-12 flex flex-col gap-4">
-        <h2 id="exams" className="text-sm font-semibold text-text-muted">
+        <h2 id="exams" className="font-display text-lg font-semibold">
           Choose an exam
         </h2>
         <div className={exams.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'grid gap-4'}>
@@ -66,7 +75,7 @@ export function HomeScreen() {
       </section>
 
       <section aria-labelledby="past" className="flex flex-col gap-4">
-        <h2 id="past" className="text-sm font-semibold text-text-muted">
+        <h2 id="past" className="font-display text-lg font-semibold">
           Past attempts
         </h2>
         {state.status === 'loading' && (
@@ -174,11 +183,11 @@ function ExamCard({ exam }: { exam: ExamEntry }) {
   return (
     <Link
       to={`/exam/${config.id}`}
-      className="group flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-e1 transition-[border-color,box-shadow,transform] duration-(--m-base) ease-standard hover:-translate-y-0.5 hover:border-border-strong hover:shadow-e2"
+      className="group flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-e1 transition-[border-color,box-shadow,transform] duration-(--m-base) ease-standard hover:-translate-y-0.5 hover:shadow-e2"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h3 className="text-lg font-semibold">{config.name}</h3>
+          <h3 className="font-display text-xl font-semibold">{config.name}</h3>
           <p className="text-sm text-text-muted">{config.description}</p>
         </div>
         <ArrowRight

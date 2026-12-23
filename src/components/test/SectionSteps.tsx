@@ -19,7 +19,7 @@ export function SectionSteps({ session }: { session: Session }) {
             aria-current={active ? 'step' : undefined}
             className={cn('flex min-w-0 flex-col gap-2', active ? 'flex-[8] md:flex-[2]' : 'flex-1')}
           >
-            <div className="h-1 overflow-hidden rounded-full bg-surface-sunken">
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken shadow-well">
               <div
                 className={cn(
                   'h-full rounded-full transition-[width] duration-(--m-slow) ease-standard',

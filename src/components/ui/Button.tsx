@@ -4,17 +4,17 @@ import { cn } from '../../lib/cn';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-e1',
-  secondary: 'bg-surface text-text border border-border hover:bg-surface-subtle shadow-e1',
+  primary: 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-glow',
+  secondary: 'bg-surface text-text border border-border hover:border-border-strong shadow-e0',
   ghost: 'text-text-muted hover:bg-surface-subtle hover:text-text',
-  danger: 'bg-danger-subtle text-danger hover:bg-danger hover:text-surface',
+  danger: 'bg-danger-subtle text-danger hover:bg-danger hover:text-on-status',
 };
 
 /** Button styling, also used for links that look like buttons. */
 export function buttonClass(variant: Variant = 'secondary', className?: string) {
   return cn(
-    'inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap',
-    'transition-[background-color,color,transform] duration-(--m-fast) ease-standard select-none active:scale-(--m-press-scale)',
+    'inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap',
+    'transition-[background-color,border-color,color,transform] duration-(--m-fast) ease-standard select-none active:scale-(--m-press-scale)',
     'disabled:pointer-events-none disabled:opacity-50',
     variants[variant],
     className,
@@ -34,7 +34,7 @@ export function Button({ variant = 'secondary', icon, shortcut, className, child
       {icon}
       {children}
       {shortcut && (
-        <kbd className="hidden rounded-sm px-1 font-sans text-xs opacity-70 xl:inline" aria-hidden>
+        <kbd className="hidden rounded-xs px-1 font-sans text-xs opacity-80 xl:inline" aria-hidden>
           {shortcut}
         </kbd>
       )}
@@ -56,8 +56,8 @@ export function IconButton({ label, variant = 'ghost', className, children, type
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-touch shrink-0 items-center justify-center rounded-md',
-        'transition-[background-color,color,transform] duration-(--m-fast) ease-standard active:scale-(--m-press-scale)',
+        'inline-flex size-touch shrink-0 items-center justify-center rounded-full',
+        'transition-[background-color,border-color,color,transform] duration-(--m-fast) ease-standard active:scale-(--m-press-scale)',
         'disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         className,

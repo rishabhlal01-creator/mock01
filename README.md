@@ -92,7 +92,13 @@ The tests automatically validate every registered exam's questions.
 
 ## Design system
 
-All colour, type, spacing (4 px base), radius, elevation and motion values live in `src/styles/tokens.css`, with light and dark themes. `src/styles/index.css` maps them into Tailwind and removes Tailwind's default palette, so components can only use tokens. `tests/contrast.test.ts` checks the colour pairs against WCAG AA.
+Minimal glass on soft light: translucent panels over a still backdrop of three colour washes, one cobalt accent, pill-shaped controls. Headings use Plus Jakarta Sans and everything you read uses Inter; both fonts are served by the app itself.
+
+- **Tokens:** every colour, type size, space (4 px base), radius, shadow, blur and duration lives in `src/styles/tokens.css`, for light and dark. `src/styles/index.css` maps them into Tailwind and removes Tailwind's default palette, so components can only use tokens.
+- **Raised and pressed:** cards and buttons use `shadow-e0` to `shadow-e3` (a lit top edge and a soft shadow). Tracks and filter rows use `shadow-well`.
+- **Blur is expensive on cheap phones.** Use `glass-float` only for layers that content scrolls under (bars, dialogs, tooltips). Cards sit on a smooth gradient, so they need no blur.
+- **Contrast:** `tests/contrast.test.ts` checks text on every glass layer, over the strongest point of every colour wash, against WCAG AA. Write colours as hex, with alpha as the last two digits, so the test can read them.
+- Glass turns solid for people who ask their device for reduced transparency or more contrast. Motion stops with reduced motion.
 
 ## Project layout
 

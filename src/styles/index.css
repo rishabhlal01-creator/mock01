@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
 @import './tokens.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -20,12 +21,15 @@
 
 @theme inline {
   --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
   --font-mono: var(--font-mono);
 
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);
   --color-surface-subtle: var(--c-surface-subtle);
   --color-surface-sunken: var(--c-surface-sunken);
+  --color-overlay: var(--c-overlay);
+  --color-solid: var(--c-solid);
   --color-border: var(--c-border);
   --color-border-strong: var(--c-border-strong);
   --color-text: var(--c-text);
@@ -43,6 +47,7 @@
   --color-danger-subtle: var(--c-danger-subtle);
   --color-warning: var(--c-warning);
   --color-warning-subtle: var(--c-warning-subtle);
+  --color-on-status: var(--c-on-status);
   --color-scrim: var(--c-scrim);
 
   --text-xs: var(--t-xs);
@@ -71,15 +76,19 @@
   --spacing: var(--space-unit);
   --spacing-touch: var(--size-touch);
 
+  --radius-xs: var(--r-xs);
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
   --radius-full: var(--r-full);
 
+  --shadow-e0: var(--e-0);
   --shadow-e1: var(--e-1);
   --shadow-e2: var(--e-2);
   --shadow-e3: var(--e-3);
+  --shadow-well: var(--e-well);
+  --shadow-glow: var(--e-glow);
 
   --ease-standard: var(--m-ease);
 
@@ -138,7 +147,28 @@
   50% { opacity: 0.5; }
 }
 
+/* Frosted glass for layers that content scrolls under. */
+@utility glass-float {
+  background-color: var(--c-overlay);
+  backdrop-filter: blur(var(--blur-glass)) saturate(1.6);
+}
+
 @layer base {
+  /* The backdrop: three soft washes of light, fixed behind everything.
+     Plain gradients, so it costs nothing while scrolling. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(60rem 44rem at 0% -10%, var(--c-wash-1), transparent 70%),
+      radial-gradient(48rem 40rem at 105% 15%, var(--c-wash-3), transparent 70%),
+      radial-gradient(56rem 44rem at 65% 115%, var(--c-wash-2), transparent 70%);
+  }
+  h1 {
+    font-family: var(--font-display);
+  }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -153,6 +183,7 @@
   }
   dialog::backdrop {
     background: var(--c-scrim);
+    backdrop-filter: blur(4px);
     animation: fade-in var(--m-base) var(--m-ease);
   }
   .tabular {

@@ -113,7 +113,7 @@ export function ReviewScreen() {
           ]}
         />
       </div>
-      <div className="sticky top-16 z-10 -mx-4 mb-4 bg-canvas/90 px-4 py-3 backdrop-blur-md">
+      <div className="sticky top-22 z-10 mb-6 rounded-full border border-border glass-float shadow-e2 sm:top-24">
         <Segmented<Show>
           label="Show"
           value={show}
@@ -192,7 +192,7 @@ function ReviewCard({ item, examName, delay }: { item: Item; examName: string; d
                   aria-hidden
                   className={cn(
                     'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                    isAnswer ? 'bg-success text-surface' : isPick ? 'bg-danger text-surface' : 'border border-border-strong text-text-muted',
+                    isAnswer ? 'bg-success text-on-status' : isPick ? 'bg-danger text-on-status' : 'border border-border-strong text-text-muted',
                   )}
                 >
                   {isAnswer ? <Check size={14} strokeWidth={3} /> : isPick ? <X size={14} strokeWidth={3} /> : LETTERS[i]}
@@ -235,7 +235,7 @@ function ReviewCard({ item, examName, delay }: { item: Item; examName: string; d
             href={reportQuestionUrl(q, examName)}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-auto inline-flex min-h-touch items-center gap-1 rounded-md px-2 font-medium text-text-muted hover:bg-surface-subtle hover:text-text"
+            className="ml-auto inline-flex min-h-touch items-center gap-1 rounded-full px-3 font-medium text-text-muted hover:bg-surface-subtle hover:text-text"
           >
             Report wrong question
             <ExternalLink size={12} aria-hidden />

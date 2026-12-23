@@ -1,9 +1,9 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TrendPoint } from '../../engine/analytics';
 import { formatPercent, formatScore, formatShortDate } from '../../lib/format';
 
 /**
- * Score across attempts as one line. Colours come from the design tokens,
+ * Score across attempts as one line over a light fill. Colours come from the design tokens,
  * so the chart follows light and dark themes.
  */
 export function TrendChart({ points }: { points: TrendPoint[] }) {
@@ -12,7 +12,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
     <div className="flex flex-col gap-4">
       <div className="h-60 w-full" role="img" aria-label={`Score trend over ${points.length} attempts. Details in the table below.`}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+          <AreaChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--c-border)" strokeWidth={1} />
             <XAxis
               dataKey="number"
@@ -37,7 +37,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
                 const p = active && payload?.[0]?.payload as TrendPoint | undefined;
                 if (!p) return null;
                 return (
-                  <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-e2">
+                  <div className="rounded-md border border-border glass-float px-4 py-3 text-xs shadow-e2">
                     <p className="mb-1 font-semibold text-text">
                       Attempt {p.number} · {formatShortDate(p.date)}
                     </p>
@@ -49,23 +49,25 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
                 );
               }}
             />
-            <Line
+            <Area
+              fill="var(--c-accent-solid)"
+              fillOpacity={0.1}
               type="linear"
               dataKey="percent"
               stroke="var(--c-accent-solid)"
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
-              dot={{ r: 4, fill: 'var(--c-accent-solid)', stroke: 'var(--c-surface)', strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: 'var(--c-accent-solid)', stroke: 'var(--c-surface)', strokeWidth: 2 }}
+              dot={{ r: 4, fill: 'var(--c-accent-solid)', stroke: 'var(--c-solid)', strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: 'var(--c-accent-solid)', stroke: 'var(--c-solid)', strokeWidth: 2 }}
               isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
               animationDuration={600}
             />
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
       <details className="group text-sm">
-        <summary className="inline-flex min-h-touch cursor-pointer items-center rounded-md px-2 font-medium text-text-muted hover:text-text">
+        <summary className="inline-flex min-h-touch cursor-pointer items-center rounded-full px-4 -ml-4 font-medium text-text-muted hover:text-text">
           Show as a table
         </summary>
         <table className="mt-2 w-full text-left text-sm">

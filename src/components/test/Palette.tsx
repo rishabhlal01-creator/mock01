@@ -11,19 +11,26 @@ export const STATE_LABEL: Record<PaletteState, string> = {
   'answered-marked': 'Answered & marked',
 };
 
-/** Shape carries meaning: squares are plain states, circles are marked for review. */
-const SHAPE: Record<PaletteState, string> = {
-  'not-visited': 'rounded-md border border-border bg-surface text-text-muted',
-  'not-answered': 'rounded-md border border-dashed border-border-strong bg-surface text-text',
-  answered: 'rounded-md bg-accent-solid text-on-accent',
-  marked: 'rounded-full border-2 border-accent bg-surface text-accent',
-  'answered-marked': 'rounded-full bg-accent-solid text-on-accent',
+const isMarked = (state: PaletteState) => state === 'marked' || state === 'answered-marked';
+
+const FILL: Record<PaletteState, string> = {
+  'not-visited': 'border border-border bg-surface text-text-muted',
+  'not-answered': 'border border-dashed border-border-strong bg-surface text-text',
+  answered: 'bg-accent-solid text-on-accent shadow-glow',
+  marked: 'border-2 border-accent bg-surface text-accent',
+  'answered-marked': 'bg-accent-solid text-on-accent shadow-glow',
 };
+
+/**
+ * Shape carries meaning: squares are plain states, circles are marked for
+ * review. Chips morph between the two when the state changes.
+ */
+const shape = (state: PaletteState, square: string) => (isMarked(state) ? 'rounded-full' : square);
 
 function StateIcon({ state, size }: { state: PaletteState; size: number }) {
   if (state === 'answered') return <Check size={size} strokeWidth={3} aria-hidden />;
   if (state === 'not-answered') return <Minus size={size} strokeWidth={3} aria-hidden />;
-  if (state === 'marked' || state === 'answered-marked') return <Flag size={size} strokeWidth={2.5} aria-hidden />;
+  if (isMarked(state)) return <Flag size={size} strokeWidth={2.5} aria-hidden />;
   return null;
 }
 
@@ -35,7 +42,7 @@ function CornerBadge({ state }: { state: PaletteState }) {
       // Re-keying on state replays the pop each time the state changes.
       key={state}
       className={cn(
-        'absolute -top-1 -right-1 flex size-4 animate-pop items-center justify-center rounded-full border border-border bg-surface shadow-e1',
+        'absolute -top-1 -right-1 flex size-4 animate-pop items-center justify-center rounded-full border border-border bg-solid shadow-e0',
         state === 'not-answered' ? 'text-text-muted' : 'text-accent',
       )}
     >
@@ -65,7 +72,8 @@ export function PaletteChip({
         'relative flex size-touch items-center justify-center text-sm font-semibold tabular',
         'transition-[transform,background-color,border-color,border-radius] duration-(--m-base) ease-standard',
         'hover:-translate-y-0.5 active:scale-(--m-press-scale)',
-        SHAPE[state],
+        FILL[state],
+        shape(state, 'rounded-sm'),
         current && 'outline-2 outline-offset-2 outline-text',
       )}
     >
@@ -79,7 +87,7 @@ const LEGEND_ORDER: PaletteState[] = ['answered', 'not-answered', 'not-visited',
 
 function LegendSwatch({ state }: { state: PaletteState }) {
   return (
-    <span className={cn('relative flex size-6 shrink-0 items-center justify-center', SHAPE[state])}>
+    <span className={cn('relative flex size-6 shrink-0 items-center justify-center', FILL[state], shape(state, 'rounded-xs'))}>
       <StateIcon state={state} size={12} />
     </span>
   );
