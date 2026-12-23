@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sessionReducer, type SessionAction } from '../engine/session';
 import type { Session } from '../engine/types';
-import { getAttempt, saveAttempt } from '../storage/db';
+import { getAttempt, isPersistent, saveAttempt } from '../storage/db';
 
 /**
  * Longest stretch one tick may count. Browsers slow timers in background
@@ -36,8 +36,23 @@ export function useTestSession(id: string) {
     };
   }, [id]);
 
-  const dispatch = useCallback((action: SessionAction) => {
-    setState((st) => (st.status === 'ready' ? { ...st, session: sessionReducer(st.session, action) } : st));
+  /** When exam time was last counted, on the performance.now() clock. */
+  const countedAt = useRef<number | null>(null);
+
+  // Counts the time since the last call before applying the action, so time
+  // always goes to the question that was on screen, not the one moved to.
+  const dispatch = useCallback((action?: SessionAction) => {
+    const at = performance.now();
+    const ms = countedAt.current === null ? 0 : Math.min(at - countedAt.current, MAX_TICK_MS);
+    countedAt.current = at;
+    const now = Date.now();
+    setState((st) => {
+      if (st.status !== 'ready') return st;
+      const ticked = sessionReducer(st.session, { type: 'tick', ms, now });
+      // If time ran out just now, the action was meant for the section that has locked.
+      const stale = ticked.sectionIndex !== st.session.sectionIndex;
+      return { ...st, session: action && !stale ? sessionReducer(ticked, action) : ticked };
+    });
   }, []);
 
   const session = state.status === 'ready' ? state.session : null;
@@ -46,7 +61,7 @@ export function useTestSession(id: string) {
   useEffect(() => {
     if (!session) return;
     saveAttempt(session).then(
-      () => setSaveError(false),
+      async () => setSaveError(!(await isPersistent())),
       () => setSaveError(true),
     );
   }, [session]);
@@ -54,14 +69,12 @@ export function useTestSession(id: string) {
   const running = session?.status === 'in-progress';
   useEffect(() => {
     if (!running) return;
-    let last = performance.now();
-    const timer = setInterval(() => {
-      const now = performance.now();
-      const ms = Math.min(now - last, MAX_TICK_MS);
-      last = now;
-      dispatch({ type: 'tick', ms, now: Date.now() });
-    }, 1000);
-    return () => clearInterval(timer);
+    countedAt.current = performance.now();
+    const timer = setInterval(() => dispatch(), 1000);
+    return () => {
+      clearInterval(timer);
+      countedAt.current = null;
+    };
   }, [running, dispatch]);
 
   return { state, dispatch, saveError };

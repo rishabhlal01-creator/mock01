@@ -85,14 +85,15 @@ function LegendSwatch({ state }: { state: PaletteState }) {
   );
 }
 
-export function PaletteLegend({ counts }: { counts: Record<PaletteState, number> }) {
+/** Explains each palette state. With `counts`, also shows how many questions are in each. */
+export function PaletteLegend({ counts }: { counts?: Record<PaletteState, number> }) {
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs text-text-muted">
       {LEGEND_ORDER.map((st) => (
         <li key={st} className={cn('flex items-center gap-2', st === 'answered-marked' && 'col-span-2')}>
           <LegendSwatch state={st} />
           <span className="flex-1">{STATE_LABEL[st]}</span>
-          <span className="font-semibold text-text tabular">{counts[st]}</span>
+          {counts && <span className="font-semibold text-text tabular">{counts[st]}</span>}
         </li>
       ))}
     </ul>

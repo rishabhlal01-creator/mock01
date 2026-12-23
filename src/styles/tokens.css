@@ -91,6 +91,8 @@
   --t-xl: 1.25rem;   --t-xl-lh: 1.75rem;    /* 20 / 28 */
   --t-2xl: 1.5rem;   --t-2xl-lh: 2rem;      /* 24 / 32 */
   --t-3xl: 1.875rem; --t-3xl-lh: 2.25rem;   /* 30 / 36 */
+  --t-4xl: 2.25rem;  --t-4xl-lh: 2.75rem;   /* 36 / 44 */
+  --t-5xl: 3.5rem;   --t-5xl-lh: 4rem;      /* 56 / 64: the score */
 
   --w-regular: 400;
   --w-medium: 500;

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Check, CircleDot, Flag, Sparkles } from 'lucide-react';
 import type { Question, Response } from '../../engine/types';
 import { cn } from '../../lib/cn';
@@ -20,12 +21,25 @@ export function QuestionPanel({ question, number, total, response, draft, direct
   const unsaved = draft !== response.selected;
   const name = `q-${question.id}`;
 
+  // Focus each new question. Screen readers then read it, and Enter means
+  // Save & Next again instead of re-pressing the button that was just used.
+  // Next frame, so it wins over a closing dialog handing focus back.
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (!document.querySelector('dialog[open]')) article.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [question.id]);
+
   return (
     <article
       // Re-keyed per question, so each new question slides gently in.
       key={question.id}
+      ref={article}
+      tabIndex={-1}
       aria-labelledby={`${name}-label`}
-      className={cn('flex flex-col gap-6', direction === 'next' ? 'animate-enter-next' : 'animate-enter-prev')}
+      className={cn('flex flex-col gap-6 outline-none', direction === 'next' ? 'animate-enter-next' : 'animate-enter-prev')}
     >
       <header className="flex flex-wrap items-center gap-2">
         <h2 id={`${name}-label`} className="text-sm font-medium text-text-muted">

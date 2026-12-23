@@ -17,7 +17,7 @@ export function SectionSteps({ session }: { session: Session }) {
           <li
             key={sec.id}
             aria-current={active ? 'step' : undefined}
-            className={cn('flex min-w-0 flex-col gap-2', active ? 'flex-[2]' : 'flex-1')}
+            className={cn('flex min-w-0 flex-col gap-2', active ? 'flex-[8] md:flex-[2]' : 'flex-1')}
           >
             <div className="h-1 overflow-hidden rounded-full bg-surface-sunken">
               <div

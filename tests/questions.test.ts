@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exams } from '../src/config/exams';
 import { validateQuestions } from '../src/engine/validate';
-import topics from '../src/data/topics/ssc-cgl-tier1.json';
 import { makeBank, testExam } from './helpers';
 
 describe('question banks', () => {
@@ -16,10 +15,11 @@ describe('question banks', () => {
     });
   }
 
-  it('SSC CGL Tier 1: every topic has practice advice', async () => {
-    const qs = await exams[0].loadQuestions();
-    for (const q of qs) expect(topics, q.topic).toHaveProperty([q.topic]);
-  });
+  for (const { config, loadQuestions, practiceTips } of exams) {
+    it(`${config.name}: every topic has practice advice`, async () => {
+      for (const q of await loadQuestions()) expect(practiceTips, q.topic).toHaveProperty([q.topic]);
+    });
+  }
 });
 
 describe('sample answers are correct', () => {

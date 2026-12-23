@@ -22,7 +22,15 @@ If the browser blocks IndexedDB (some private modes, sandboxed frames), tests ar
 
 ### Deploy to Cloudflare Pages
 
-Build command `npm run build`, output directory `dist`. `public/_redirects` sends every URL to the app.
+1. In the Cloudflare dashboard, create a Pages project and connect this GitHub repository.
+2. Build command: `npm run build`. Output directory: `dist`. Set the environment variable `NODE_VERSION` to `22`.
+3. Deploy. No other settings, keys or services are needed.
+
+`public/_redirects` sends every URL to the app, and `public/_headers` sets caching and security headers.
+
+### Install and offline use
+
+The app is an installable PWA. After the first visit everything, including tests and analytics, works offline. Icons are rendered from the logo with `node scripts/make-icons.cjs` (needs Playwright).
 
 ## How the test works
 
@@ -33,6 +41,13 @@ Build command `npm run build`, output directory `dist`. `public/_redirects` send
 - Progress is saved after every action and every second. A refresh restores everything. The timer only runs while the test page is open.
 
 Keyboard: `1`–`4` / `A`–`D` choose, `Enter` / `N` save & next, `M` mark, `C` clear, `P` / `←` previous, `G` palette, `?` all shortcuts.
+
+## How analytics works
+
+- **Accuracy** is correct ÷ answered. Skipped questions don't lower it.
+- **Weakest topics** are ranked by correct ÷ all questions seen, so skipping a topic does count against it. Ties go to the topic with more wrong answers, then the slower one. With a small question bank, one wrong answer is enough to list a topic.
+- **Time** is counted for the question on screen, across all visits to it.
+- **Report wrong question** opens a prefilled issue in the repository set in `src/config/app.ts`. Change it if you fork the project.
 
 ## Add questions
 
@@ -71,7 +86,7 @@ Any number of questions works. Each section uses up to its configured `questionC
 
 1. Create `src/config/exams/<exam-id>.ts` with the pattern: sections, question count and minutes per section, marking scheme, shuffle switches. Copy `ssc-cgl-tier1.ts` as a start.
 2. Add question files under `src/data/questions/<exam-id>/` and topic tips in `src/data/topics/<exam-id>.json`.
-3. Register it in `src/config/exams/index.ts` with a `loadQuestions` function that imports those files.
+3. Register it in `src/config/exams/index.ts` with a `loadQuestions` function that returns those questions, and `practiceTips` with the topic tips.
 
 The tests automatically validate every registered exam's questions.
 
@@ -85,10 +100,10 @@ All colour, type, spacing (4 px base), radius, elevation and motion values live 
 src/
   config/      app settings and exam configs
   data/        question banks and topic tips (JSON)
-  engine/      plain TypeScript: paper building, session reducer and timer, scoring, validation
+  engine/      plain TypeScript: paper building, session reducer and timer, scoring, analytics, validation
   storage/     IndexedDB
   hooks/       session clock and saving, shortcuts, theme, media query
-  components/  ui/ (Button, Modal, Badge…) and test/ (Palette, QuestionPanel, Timer…)
+  components/  ui/ (Button, Modal, Badge…), test/ (Palette, QuestionPanel, Timer…) and charts/
   screens/     one file per route
 tests/         Vitest suites
 ```

@@ -10,6 +10,17 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger-subtle text-danger hover:bg-danger hover:text-surface',
 };
 
+/** Button styling, also used for links that look like buttons. */
+export function buttonClass(variant: Variant = 'secondary', className?: string) {
+  return cn(
+    'inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap',
+    'transition-[background-color,color,transform] duration-(--m-fast) ease-standard select-none active:scale-(--m-press-scale)',
+    'disabled:pointer-events-none disabled:opacity-50',
+    variants[variant],
+    className,
+  );
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   icon?: ReactNode;
@@ -19,17 +30,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant = 'secondary', icon, shortcut, className, children, type = 'button', ...rest }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cn(
-        'inline-flex min-h-touch items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap',
-        'transition-[background-color,color,transform] duration-(--m-fast) ease-standard select-none active:scale-(--m-press-scale)',
-        'disabled:pointer-events-none disabled:opacity-50',
-        variants[variant],
-        className,
-      )}
-      {...rest}
-    >
+    <button type={type} className={buttonClass(variant, className)} {...rest}>
       {icon}
       {children}
       {shortcut && (

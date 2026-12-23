@@ -1,0 +1,96 @@
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { TrendPoint } from '../../engine/analytics';
+import { formatPercent, formatScore, formatShortDate } from '../../lib/format';
+
+/**
+ * Score across attempts as one line. Colours come from the design tokens,
+ * so the chart follows light and dark themes.
+ */
+export function TrendChart({ points }: { points: TrendPoint[] }) {
+  const low = Math.min(0, ...points.map((p) => p.percent));
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="h-60 w-full" role="img" aria-label={`Score trend over ${points.length} attempts. Details in the table below.`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--c-border)" strokeWidth={1} />
+            <XAxis
+              dataKey="number"
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(n: number) => `#${n}`}
+              tick={{ fill: 'var(--c-text-subtle)', fontSize: 12 }}
+              tickMargin={8}
+            />
+            <YAxis
+              domain={[Math.floor(low * 4) / 4, 1]}
+              ticks={[...(low < 0 ? [Math.floor(low * 4) / 4] : []), 0, 0.25, 0.5, 0.75, 1]}
+              tickFormatter={(v: number) => formatPercent(v)}
+              tickLine={false}
+              axisLine={false}
+              width={44}
+              tick={{ fill: 'var(--c-text-subtle)', fontSize: 12 }}
+            />
+            <Tooltip
+              cursor={{ stroke: 'var(--c-border-strong)', strokeWidth: 1 }}
+              content={({ active, payload }) => {
+                const p = active && payload?.[0]?.payload as TrendPoint | undefined;
+                if (!p) return null;
+                return (
+                  <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-e2">
+                    <p className="mb-1 font-semibold text-text">
+                      Attempt {p.number} · {formatShortDate(p.date)}
+                    </p>
+                    <p className="text-text-muted tabular">
+                      Score {formatScore(p.score)} / {p.maxScore} ({formatPercent(p.percent)})
+                    </p>
+                    <p className="text-text-muted tabular">Accuracy {formatPercent(p.accuracy)}</p>
+                  </div>
+                );
+              }}
+            />
+            <Line
+              type="linear"
+              dataKey="percent"
+              stroke="var(--c-accent-solid)"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              dot={{ r: 4, fill: 'var(--c-accent-solid)', stroke: 'var(--c-surface)', strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: 'var(--c-accent-solid)', stroke: 'var(--c-surface)', strokeWidth: 2 }}
+              isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+              animationDuration={600}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <details className="group text-sm">
+        <summary className="inline-flex min-h-touch cursor-pointer items-center rounded-md px-2 font-medium text-text-muted hover:text-text">
+          Show as a table
+        </summary>
+        <table className="mt-2 w-full text-left text-sm">
+          <thead className="text-xs text-text-muted">
+            <tr>
+              <th scope="col" className="py-2 font-medium">Attempt</th>
+              <th scope="col" className="py-2 font-medium">Date</th>
+              <th scope="col" className="py-2 text-right font-medium">Score</th>
+              <th scope="col" className="py-2 text-right font-medium">Accuracy</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border border-t border-border tabular">
+            {points.map((p) => (
+              <tr key={p.attemptId}>
+                <td className="py-2">#{p.number}</td>
+                <td className="py-2">{formatShortDate(p.date)}</td>
+                <td className="py-2 text-right">
+                  {formatScore(p.score)} / {p.maxScore}
+                </td>
+                <td className="py-2 text-right">{formatPercent(p.accuracy)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}

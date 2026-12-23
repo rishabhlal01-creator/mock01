@@ -59,6 +59,10 @@
   --text-2xl--line-height: var(--t-2xl-lh);
   --text-3xl: var(--t-3xl);
   --text-3xl--line-height: var(--t-3xl-lh);
+  --text-4xl: var(--t-4xl);
+  --text-4xl--line-height: var(--t-4xl-lh);
+  --text-5xl: var(--t-5xl);
+  --text-5xl--line-height: var(--t-5xl-lh);
 
   --font-weight-normal: var(--w-regular);
   --font-weight-medium: var(--w-medium);
@@ -86,6 +90,8 @@
   --animate-enter-next: enter-next var(--m-slow) var(--m-ease);
   --animate-enter-prev: enter-prev var(--m-slow) var(--m-ease);
   --animate-blink: blink 1s ease-in-out infinite;
+  --animate-grow: grow var(--m-slow) var(--m-ease) both;
+  --animate-rise: rise var(--m-slow) var(--m-ease) both;
   --animate-spin: spin 1s linear infinite;
   --animate-pulse: pulse 1.6s ease-in-out infinite;
 }
@@ -112,6 +118,14 @@
 }
 @keyframes enter-prev {
   from { opacity: 0; transform: translateX(calc(var(--m-shift) * -1)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes grow {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(var(--m-shift)); }
   to { opacity: 1; transform: none; }
 }
 @keyframes blink {

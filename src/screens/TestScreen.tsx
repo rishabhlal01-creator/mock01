@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
-import { CircleCheck, Keyboard, LayoutGrid, Moon, Sun, TriangleAlert } from 'lucide-react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { CircleCheck, Keyboard, LayoutGrid, LogOut, Moon, Sun, TriangleAlert } from 'lucide-react';
 import { getExam } from '../config/exams';
 import { currentQuestionId, sectionSummary } from '../engine/session';
 import { useTestSession } from '../hooks/useTestSession';
@@ -61,6 +61,7 @@ type ReadySession = Extract<Running['state'], { status: 'ready' }>['session'];
 
 function RunningTest({ session, dispatch, saveError }: { session: ReadySession; dispatch: Running['dispatch']; saveError: boolean }) {
   const isDesktop = useMediaQuery(DESKTOP);
+  const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -139,6 +140,9 @@ function RunningTest({ session, dispatch, saveError }: { session: ReadySession; 
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-canvas/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 lg:px-8">
+          <IconButton label="Save and exit. The timer pauses until you resume." onClick={() => navigate('/')} className="-ml-2">
+            <LogOut size={18} aria-hidden className="-scale-x-100" />
+          </IconButton>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-text-subtle">{exam?.name ?? 'Mock test'}</p>
             <h1 className="truncate text-sm font-semibold">{section.name}</h1>
@@ -161,7 +165,7 @@ function RunningTest({ session, dispatch, saveError }: { session: ReadySession; 
       {saveError && (
         <div role="alert" className="flex items-center justify-center gap-2 bg-warning-subtle px-4 py-2 text-sm text-warning">
           <TriangleAlert size={16} aria-hidden />
-          Your progress couldn't be saved in this browser. Don't refresh until this message goes away.
+          This browser isn't saving your progress. Refreshing or closing this page will lose the test.
         </div>
       )}
 
@@ -231,6 +235,7 @@ function RunningTest({ session, dispatch, saveError }: { session: ReadySession; 
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
         onConfirm={() => {
+          setSubmitOpen(false);
           setSheetOpen(false);
           dispatch({ type: 'finish-section', now: Date.now() });
         }}

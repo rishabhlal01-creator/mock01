@@ -8,11 +8,34 @@ export function formatClock(ms: number): string {
 
 /** 0.6667 → "67%" */
 export function formatPercent(ratio: number): string {
-  return `${Math.round(ratio * 100)}%`;
+  const n = Math.round(ratio * 100);
+  return n < 0 ? `−${-n}%` : `${n}%`;
 }
 
 /** 2.5 → "2.5", 3 → "3", -0.5 → "−0.5" (true minus sign) */
 export function formatScore(n: number): string {
-  const s = Number.isInteger(n) ? String(Math.abs(n)) : Math.abs(n).toFixed(1).replace(/\.0$/, '');
-  return n < 0 ? `−${s}` : s;
+  const s = String(Number(Math.abs(n).toFixed(2)));
+  return n < 0 && s !== '0' ? `−${s}` : s;
+}
+
+/** 83000 → "1m 23s", 45000 → "45s", 0 → "0s" */
+export function formatDuration(ms: number): string {
+  const total = Math.round(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  if (m === 0) return `${s}s`;
+  return s === 0 ? `${m}m` : `${m}m ${s}s`;
+}
+
+const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const shortDateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+
+/** "23 Dec, 4:30 pm" */
+export function formatDate(ts: number): string {
+  return dateFmt.format(ts);
+}
+
+/** "23 Dec" */
+export function formatShortDate(ts: number): string {
+  return shortDateFmt.format(ts);
 }
