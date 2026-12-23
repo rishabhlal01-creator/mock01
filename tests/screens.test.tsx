@@ -6,8 +6,11 @@ import { exam } from '../src/config/exams';
 import { sampleResult } from '../src/config/sample';
 import { AddScreen } from '../src/screens/AddScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
+import { PlanScreen } from '../src/screens/PlanScreen';
+import { ProgressScreen } from '../src/screens/ProgressScreen';
 import { ReportScreen } from '../src/screens/ReportScreen';
-import { deleteResult, getTarget, listResults, saveResult, saveTarget } from '../src/storage/db';
+import { makeBackup } from '../src/engine/backup';
+import { deleteResult, getTarget, listResults, savePlan, saveResult, saveTarget } from '../src/storage/db';
 
 const open = (path: string) =>
   render(
@@ -25,6 +28,7 @@ beforeEach(async () => {
   localStorage.clear();
   for (const r of await listResults(exam.id)) await deleteResult(r.id);
   await saveTarget(exam.id, null);
+  await savePlan(exam.id, null);
 });
 afterEach(cleanup);
 
@@ -106,8 +110,83 @@ describe('the report', () => {
     await saveResult({ ...sampleResult, id: 'd1' });
     open('/report/d1');
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
-    await user.click(within(document.querySelector('dialog')!).getByText('Delete'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('Your first report')).toBeInTheDocument();
     expect(await listResults(exam.id)).toEqual([]);
+  });
+});
+
+describe('step 2 screens', () => {
+  const routes = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/add" element={<AddScreen />} />
+          <Route path="/report/:id" element={<ReportScreen />} />
+          <Route path="/plan" element={<PlanScreen />} />
+          <Route path="/progress" element={<ProgressScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('fills the form from pasted result text, then saves after checking', async () => {
+    const user = userEvent.setup();
+    routes('/add');
+    await user.click(screen.getByRole('button', { name: 'Paste result page' }));
+    await user.click(screen.getByLabelText('Result page text'));
+    await user.paste('Correct 55/100 Incorrect 0/100 Skipped 44/100 Unseen 1/100');
+    await user.click(screen.getByRole('button', { name: 'Read the numbers' }));
+    expect(screen.getByText(/Filled from your result page/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Right')).toHaveValue('55');
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(await screen.findByRole('heading', { name: 'Accurate, but leaving marks behind' })).toBeInTheDocument();
+  });
+
+  it('marks answers and tags a mistake with its topic', async () => {
+    const user = userEvent.setup();
+    routes('/add');
+    await user.click(screen.getByRole('button', { name: 'Mark my answers' }));
+    await user.selectOptions(screen.getByLabelText('Which questions?'), 'english');
+    await user.click(screen.getByLabelText('Your answers'));
+    await user.paste(`B-${'A'.repeat(23)}`);
+    await user.click(screen.getByLabelText('Answer key'));
+    await user.paste('A'.repeat(25));
+    await user.click(screen.getByRole('button', { name: 'Mark them' }));
+    expect(screen.getByText('23 right · 1 wrong · 1 skipped')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Topic of question 1'), 'idioms');
+    await user.click(screen.getByRole('button', { name: 'Fill the form' }));
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(await screen.findByRole('heading', { name: 'Work on these first' })).toBeInTheDocument();
+    const [r] = await listResults(exam.id);
+    expect(r.sections).toEqual([{ sectionId: 'english', total: 25, right: 23, wrong: 1, minutes: null, topics: [{ topicId: 'idioms', right: 0, wrong: 1, skipped: 0 }] }]);
+  });
+
+  it('makes a plan, keeps ticks, and asks for sections when only totals exist', async () => {
+    const user = userEvent.setup();
+    await saveResult({ ...sampleResult, id: 'p1', sections: [{ sectionId: 'overall', total: 100, right: 50, wrong: 10, minutes: null, topics: [] }] });
+    routes('/plan');
+    expect(await screen.findByText('Add section numbers first')).toBeInTheDocument();
+    cleanup();
+    await saveResult({ ...sampleResult, id: 'p2' });
+    routes('/plan');
+    await user.click(await screen.findByRole('button', { name: 'Make my plan' }));
+    const box = (await screen.findAllByRole('checkbox'))[0];
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(screen.getByText(/of \d+ steps done/).textContent).toMatch(/^1 of/);
+    cleanup();
+    routes('/plan');
+    expect((await screen.findAllByRole('checkbox'))[0]).toBeChecked();
+  });
+
+  it('restores a backup into an empty browser', async () => {
+    const user = userEvent.setup();
+    routes('/progress');
+    expect(await screen.findByText('Nothing to compare yet')).toBeInTheDocument();
+    const file = new File([makeBackup({ results: [{ ...sampleResult, id: 'b1' }], target: 140, plan: null }, new Date(0))], 'backup.json', { type: 'application/json' });
+    await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, file);
+    expect(await screen.findByText('Restored 1 result.')).toBeInTheDocument();
+    expect(await listResults(exam.id)).toHaveLength(1);
+    expect(await getTarget(exam.id)).toBe(140);
   });
 });

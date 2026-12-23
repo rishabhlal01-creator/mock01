@@ -3,6 +3,8 @@ export interface Topic {
   name: string;
   /** Roughly how many questions a paper has. An estimate, always labelled as one. */
   perPaper: number;
+  /** What to cover, for the study plan's first step. */
+  learn: string;
   /** One line on how to prepare it. */
   tip: string;
 }
@@ -13,9 +15,13 @@ export interface SectionConfig {
   /** One word for tight spaces, such as tiles and filters. */
   shortName: string;
   /** Tile icon; see src/components/SectionIcon.tsx for the choices. */
+  /** Other names people and platforms use, in lower case. */
+  aliases: string[];
   icon: 'reasoning' | 'awareness' | 'maths' | 'language' | 'general';
   questionCount: number;
   durationMinutes: number;
+  /** How to practise this section's topics once the basics are clear. */
+  method: { practise: string; timed: string; revise: string };
   topics: Topic[];
 }
 

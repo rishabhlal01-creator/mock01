@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChartNoAxesColumn, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { exam } from '../config/exams';
 import { sampleResult } from '../config/sample';
 import { areas, diagnose, topicAreas, trend } from '../engine/insights';
@@ -182,6 +182,21 @@ function Report({ result, all, target, onTarget }: { result: Result; all: Result
             </div>
             <Link to={`/edit/${result.id}`} className={buttonClass('primary')}>
               {onlyTotals ? 'Add sections' : 'Add topics'}
+            </Link>
+          </Card>
+        )}
+
+        {!sample && !onlyTotals && (
+          <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent">
+              <CalendarDays size={22} strokeWidth={1.5} aria-hidden />
+            </span>
+            <p className="min-w-0 flex-1 basis-60 text-sm text-text-muted">
+              <span className="block text-base font-medium text-text">Turn this into a weekly plan</span>
+              Topics in order of marks at stake, fitted to your hours and exam date.
+            </p>
+            <Link to="/plan" className={buttonClass('primary')}>
+              Study plan
             </Link>
           </Card>
         )}

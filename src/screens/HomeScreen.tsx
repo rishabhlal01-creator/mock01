@@ -101,6 +101,9 @@ function Hero({ latest }: { latest?: Result }) {
                 <Link to="/report/sample" className={buttonClass('secondary')}>
                   See a sample
                 </Link>
+                <Link to="/progress#data" className={buttonClass('ghost')}>
+                  Restore a backup
+                </Link>
               </>
             )}
           </div>

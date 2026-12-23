@@ -10,13 +10,13 @@ import { Block } from './Block';
 const FIRST = 8;
 
 /** Marks lost in each topic, split into wrong and skipped. */
-export function TopicLosses({ list, marking }: { list: Area[]; marking: MarkingScheme }) {
+export function TopicLosses({ list, marking, title = 'Marks lost by topic' }: { list: Area[]; marking: MarkingScheme; title?: string }) {
   const [all, setAll] = useState(false);
   const lossy = list.filter((a) => a.lost > 0);
   if (lossy.length === 0) return null;
   const top = lossy[0].lost;
   return (
-    <Block title="Marks lost by topic" note={`A wrong answer costs ${formatScore(marking.correct - marking.wrong)} marks: the ${formatScore(marking.correct)} you missed and the ${formatScore(-marking.wrong)} penalty. A skipped one costs ${formatScore(marking.correct)}.`}>
+    <Block title={title} note={`A wrong answer costs ${formatScore(marking.correct - marking.wrong)} marks: the ${formatScore(marking.correct)} you missed and the ${formatScore(-marking.wrong)} penalty. A skipped one costs ${formatScore(marking.correct)}.`}>
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
         <li className="flex items-center gap-2">
           <Dot className="bg-danger" Icon={X} /> Wrong

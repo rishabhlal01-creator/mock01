@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowRight, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ClipboardPaste, FileSpreadsheet, ListChecks, TriangleAlert } from 'lucide-react';
 import { exam } from '../config/exams';
 import { draftFrom, emptyDraft, readDraft, today, type Draft, type SectionDraft } from '../engine/draft';
 import { minutesAllowed, overall } from '../engine/score';
@@ -10,6 +10,8 @@ import { formatScore } from '../lib/format';
 import { isPersistent, saveResult } from '../storage/db';
 import { Field, NumberField } from '../components/form/Fields';
 import { TopicsEditor } from '../components/form/TopicsEditor';
+import { AnswersImport, SheetImport, TextImport, type Source } from '../components/import/Importers';
+import { fillDraft, type Imported } from '../importers/types';
 import { Block } from '../components/report/Block';
 import { AppShell, PageHeader } from '../components/ui/AppShell';
 import { Button, buttonClass } from '../components/ui/Button';
@@ -75,6 +77,8 @@ function Form({ existing }: { existing?: Result }) {
   const [failed, setFailed] = useState(false);
   const [saves, setSaves] = useState(true);
   const page = useRef<HTMLDivElement>(null);
+  const [importing, setImporting] = useState<Source | null>(null);
+  const [filled, setFilled] = useState<{ source: Source; notes: string[] } | null>(null);
 
   useEffect(() => void isPersistent().then(setSaves), []);
 
@@ -89,6 +93,14 @@ function Form({ existing }: { existing?: Result }) {
   };
   const changeSection = (id: string, patch: Partial<SectionDraft>) =>
     change({ sections: { ...draft.sections, [id]: { ...draft.sections[id], ...patch } } });
+
+  const fill = (data: Imported, source: Source) => {
+    change(fillDraft(draft, data, exam));
+    setFilled({ source, notes: data.notes });
+    setImporting(null);
+    setTried(false);
+    requestAnimationFrame(() => document.getElementById('numbers')?.scrollIntoView?.({ block: 'start' }));
+  };
 
   async function submit() {
     setTried(true);
@@ -173,7 +185,33 @@ function Form({ existing }: { existing?: Result }) {
             {draft.kind === 'real' && <p className="text-sm text-text-muted">Use your raw marks from the answer key. Normalised marks can be different.</p>}
           </Block>
 
-          <Block title="Your numbers" note="Copy them from your result page. Leave a section blank if it wasn't in the test.">
+          <Block title="Fill in faster (optional)" note="Bring in your numbers, then check them below before saving.">
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  ['text', 'Paste result page', ClipboardPaste],
+                  ['answers', 'Mark my answers', ListChecks],
+                  ['sheet', 'From a spreadsheet', FileSpreadsheet],
+                ] as const
+              ).map(([source, label, Icon]) => (
+                <Button key={source} icon={<Icon size={16} aria-hidden />} onClick={() => setImporting(source)} className="justify-start">
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </Block>
+
+          <Block id="numbers" title="Your numbers" note="Copy them from your result page. Leave a section blank if it wasn't in the test.">
+            {filled && (
+              <div role="status" className="flex flex-col gap-1 rounded-md bg-accent-subtle p-4 text-sm">
+                <p className="font-medium">
+                  Filled from {filled.source === 'text' ? 'your result page' : filled.source === 'answers' ? 'your answers' : 'your spreadsheet'}. Check the numbers before you save.
+                </p>
+                {filled.notes.map((n) => (
+                  <p key={n}>{n}.</p>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Segmented
                 label="How detailed is your result?"
@@ -252,6 +290,9 @@ function Form({ existing }: { existing?: Result }) {
           </Block>
         </div>
 
+      {importing === 'text' && <TextImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
+      {importing === 'answers' && <AnswersImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
+      {importing === 'sheet' && <SheetImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
         <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-8 pb-4 fade-bottom">
           <div className="pointer-events-auto relative flex items-center gap-4 rounded-full p-2 pl-6 shadow-e2 glass-float glass-edge">
             <p className="min-w-0 flex-1 text-sm" aria-live="polite">

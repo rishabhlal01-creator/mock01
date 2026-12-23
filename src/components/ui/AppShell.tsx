@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { ChartNoAxesColumn, House, Moon, Plus, Sun } from 'lucide-react';
+import { CalendarDays, House, Moon, Plus, Sun, TrendingUp } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { cn } from '../../lib/cn';
 import { buttonClass, IconButton } from './Button';
@@ -9,7 +9,8 @@ import { TopBar } from './TopBar';
 
 const LINKS = [
   { to: '/', label: 'Home', Icon: House },
-  { to: '/report/latest', label: 'Latest report', Icon: ChartNoAxesColumn },
+  { to: '/plan', label: 'Study plan', Icon: CalendarDays },
+  { to: '/progress', label: 'Progress', Icon: TrendingUp },
 ];
 
 /** Page frame for every screen: header, content, and a dock of glass controls on phones. */
@@ -103,7 +104,7 @@ function Dock() {
             aria-label={label}
             className={({ isActive }) =>
               cn(
-                'relative flex size-14 shrink-0 items-center justify-center rounded-full shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)',
+                'relative flex size-12 shrink-0 items-center justify-center rounded-full shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)',
                 isActive ? 'text-accent' : 'text-text',
               )
             }
@@ -113,10 +114,10 @@ function Dock() {
         ))}
         <Link
           to="/add"
-          className="relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pr-1.5 pl-4 text-sm font-medium whitespace-nowrap min-[22rem]:pl-6 shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)"
+          className="relative flex h-12 min-w-12 flex-1 items-center justify-end gap-2 rounded-full p-1 text-sm font-medium whitespace-nowrap shadow-e2 glass-float glass-edge active:scale-(--m-press-scale) min-[24rem]:h-14 min-[24rem]:justify-between min-[24rem]:pr-1.5 min-[24rem]:pl-6"
         >
-          Add a result
-          <span className="flex size-11 items-center justify-center rounded-full bg-accent-solid text-on-accent">
+          <span className="max-[24rem]:sr-only">Add a result</span>
+          <span className="flex size-10 items-center justify-center rounded-full bg-accent-solid text-on-accent min-[24rem]:size-11">
             <Plus size={18} aria-hidden />
           </span>
         </Link>

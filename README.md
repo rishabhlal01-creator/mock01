@@ -18,6 +18,19 @@ A free, open-source tool that shows you where you lost marks and what to study n
 
 Rank, percentile, time and guesses are optional.
 
+Three ways to fill the form faster. Each only fills it in: you check the numbers before saving.
+
+- **Paste result page:** copy the text of any platform's result page (or the text in a screenshot) and paste it. The overall numbers are read.
+- **Mark my answers:** paste your answers and the answer key, for the whole test or one section. Then tag the mistakes with topics if you like.
+- **Spreadsheet:** download a CSV template (counts by topic, or one row per question), fill it in, and choose the file.
+
+## What you get
+
+- **Report** for each result: diagnosis, where marks went, gap to target, sections, marks per minute, topics, what-if sliders, guessing.
+- **Study plan:** set your exam date and hours. Topics come in order of marks at stake (how often asked × what you lose), a few a week, each with four steps to tick: learn, practise, timed set, revise. The last weeks are for revision and full mocks. Update it after new results; ticks are kept.
+- **Progress:** score over time, each section over time, topics that moved, marks lost by topic across tests, and platforms compared.
+- **Backup and restore:** a file with everything, for a new phone or browser.
+
 ## Run it
 
 ```bash
@@ -44,6 +57,8 @@ Everything is in `src/engine/`, in plain TypeScript with tests.
 - **How often a topic is asked** is an estimate. SSC doesn't publish it.
 - **What if:** when more answers become right, wrong and skipped shrink in proportion.
 - **Route to target:** works down the biggest losses, and never asks for more than half of what you missed in one place.
+- **Study plan:** uses your 5 latest results. Each topic's loss is mixed with its section's average, so one lucky answer doesn't decide. Mistakes without a topic are shared among the section's other topics. Rules are at the top of `plan.ts`.
+- **Result page text:** looks for labels such as Correct, Incorrect and Skipped next to numbers, and checks they add up. If they don't, the form says so.
 
 If topics are missing, the report says so and asks for them. It never guesses a weak topic.
 
@@ -68,10 +83,11 @@ Calm glass in soft window light, in two looks that follow the device's light or 
 ```
 src/
   config/      exams, topics and tips, the sample result
-  engine/      scoring, insights, and turning the form into a result
+  engine/      scoring, insights, study plan, progress, backup, and turning the form into a result
+  importers/   result page text, answers and key, spreadsheets
   storage/     IndexedDB
-  screens/     Home, Add (and edit), Report
-  components/  report/, form/, charts/ and ui/
+  screens/     Home, Add (and edit), Report, Study plan, Progress
+  components/  report/, form/, import/, charts/ and ui/
   hooks/       saved results, theme, install prompt
 tests/         Vitest suites
 scripts/       app icons, artwork, single-file preview

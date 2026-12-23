@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
 const inputClass = (invalid: boolean) =>
@@ -57,5 +57,78 @@ export function CellInput({ label, invalid = false, value, onChange }: { label: 
       onChange={(e) => onChange(e.target.value)}
       className={cn(inputClass(invalid), 'px-1 text-center')}
     />
+  );
+}
+
+/** A labelled multi-line box, for pasted text. */
+export function TextArea({
+  label,
+  hint,
+  error,
+  value,
+  onChange,
+  rows = 5,
+  placeholder,
+}: {
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  value: string;
+  onChange: (value: string) => void;
+  rows?: number;
+  placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm text-text-muted">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        placeholder={placeholder}
+        spellCheck={false}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(inputClass(Boolean(error)), 'h-auto min-h-touch py-2.5 font-mono text-sm leading-relaxed')}
+      />
+      {(error || hint) && (
+        <p id={`${id}-note`} className={cn('text-xs', error ? 'text-danger' : 'text-text-subtle')}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A labelled dropdown. */
+export function SelectField({
+  label,
+  value,
+  onChange,
+  children,
+  className,
+  hideLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+  className?: string;
+  hideLabel?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm text-text-muted'}>
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn(inputClass(false), 'pr-8')}>
+        {children}
+      </select>
+    </div>
   );
 }

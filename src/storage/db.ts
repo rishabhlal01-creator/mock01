@@ -1,25 +1,30 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { StudyPlan } from '../engine/plan';
 import type { Result } from '../engine/types';
 
-/** Everything stays in this browser: results, and the target score for each exam. */
+/** Everything stays in this browser: results, the target score and the study plan for each exam. */
 interface AnalysisDB extends DBSchema {
   results: { key: string; value: Result };
   targets: { key: string; value: number };
+  plans: { key: string; value: StudyPlan };
 }
 
 let opened: Promise<IDBPDatabase<AnalysisDB> | null> | null = null;
 
 /** Used when the browser blocks IndexedDB: the app works, but a reload starts fresh. */
-const memory = { results: new Map<string, Result>(), targets: new Map<string, number>() };
+const memory = { results: new Map<string, Result>(), targets: new Map<string, number>(), plans: new Map<string, StudyPlan>() };
 
 function db() {
   // Promise.resolve().then() also catches a synchronous throw when IndexedDB is missing.
   opened ??= Promise.resolve()
     .then(() =>
-      openDB<AnalysisDB>('mock-analysis', 1, {
-        upgrade(d) {
-          d.createObjectStore('results', { keyPath: 'id' });
-          d.createObjectStore('targets');
+      openDB<AnalysisDB>('mock-analysis', 2, {
+        upgrade(d, old) {
+          if (old < 1) {
+            d.createObjectStore('results', { keyPath: 'id' });
+            d.createObjectStore('targets');
+          }
+          if (old < 2) d.createObjectStore('plans', { keyPath: 'examId' });
         },
       }),
     )
@@ -64,4 +69,18 @@ export async function saveTarget(examId: string, target: number | null): Promise
     else memory.targets.delete(examId);
   } else if (d) await d.put('targets', target, examId);
   else memory.targets.set(examId, target);
+}
+
+export async function getPlan(examId: string): Promise<StudyPlan | null> {
+  const d = await db();
+  return (d ? await d.get('plans', examId) : memory.plans.get(examId)) ?? null;
+}
+
+export async function savePlan(examId: string, plan: StudyPlan | null): Promise<void> {
+  const d = await db();
+  if (plan === null) {
+    if (d) await d.delete('plans', examId);
+    else memory.plans.delete(examId);
+  } else if (d) await d.put('plans', plan);
+  else memory.plans.set(examId, structuredClone(plan));
 }
