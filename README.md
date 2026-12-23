@@ -15,7 +15,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # scoring, timer, section locking, storage, question data, contrast
 npm run build      # type-check and build to dist/
+npm run build:preview  # one self-contained HTML file in dist-preview/, for sandboxed hosts
 ```
+
+If the browser blocks IndexedDB (some private modes, sandboxed frames), tests are kept in memory instead: everything works, but a reload starts fresh.
 
 ### Deploy to Cloudflare Pages
 
