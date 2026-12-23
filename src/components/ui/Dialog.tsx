@@ -12,13 +12,15 @@ interface ModalProps {
   /** "dialog" is centred; "sheet" slides up from the bottom (used on mobile). */
   variant?: 'dialog' | 'sheet';
   className?: string;
+  /** Wider dialogs, for forms with lists. */
+  wide?: boolean;
 }
 
 /**
  * Built on the native <dialog> element, which gives focus trapping,
  * Esc to close and correct screen reader semantics for free.
  */
-export function Modal({ open, onClose, title, children, footer, variant = 'dialog', className }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, variant = 'dialog', className, wide = false }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -43,7 +45,7 @@ export function Modal({ open, onClose, title, children, footer, variant = 'dialo
       className={cn(
         'glass-float text-text shadow-e3 glass-edge backdrop:bg-scrim',
         variant === 'dialog' &&
-          'm-auto w-[calc(100%-calc(var(--spacing)*8))] max-w-md rounded-xl open:animate-scale-in',
+          `m-auto max-h-[90dvh] w-[calc(100%-calc(var(--spacing)*8))] rounded-xl ${wide ? 'max-w-2xl' : 'max-w-md'} open:animate-scale-in`,
         variant === 'sheet' &&
           'mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-xl open:animate-sheet-in',
         className,

@@ -1,11 +1,10 @@
 import { useLayoutEffect } from 'react';
 import { BrowserRouter, HashRouter, Link, Route, Routes, useLocation } from 'react-router';
-import { AnalyticsScreen } from './screens/AnalyticsScreen';
+import { AddScreen } from './screens/AddScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { InstructionsScreen } from './screens/InstructionsScreen';
-import { ResultScreen } from './screens/ResultScreen';
-import { ReviewScreen } from './screens/ReviewScreen';
-import { TestScreen } from './screens/TestScreen';
+import { PlanScreen } from './screens/PlanScreen';
+import { ProgressScreen } from './screens/ProgressScreen';
+import { ReportScreen } from './screens/ReportScreen';
 import { AppShell } from './components/ui/AppShell';
 import { buttonClass } from './components/ui/Button';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -36,11 +35,11 @@ export function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<HomeScreen />} />
-          <Route path="/exam/:examId" element={<InstructionsScreen />} />
-          <Route path="/test/:attemptId" element={<TestScreen />} />
-          <Route path="/result/:attemptId" element={<ResultScreen />} />
-          <Route path="/review/:attemptId" element={<ReviewScreen />} />
-          <Route path="/analytics/:examId" element={<AnalyticsScreen />} />
+          <Route path="/add" element={<AddScreen />} />
+          <Route path="/edit/:id" element={<AddScreen />} />
+          <Route path="/report/:id" element={<ReportScreen />} />
+          <Route path="/plan" element={<PlanScreen />} />
+          <Route path="/progress" element={<ProgressScreen />} />
           <Route
             path="*"
             element={

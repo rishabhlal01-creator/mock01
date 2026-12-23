@@ -22,19 +22,19 @@ export function Meter({ value, label, className }: { value: number; label: strin
 }
 
 const OUTCOMES = [
-  { key: 'correct', label: 'Correct', fill: 'bg-success', Icon: Check },
+  { key: 'right', label: 'Right', fill: 'bg-success', Icon: Check },
   { key: 'wrong', label: 'Wrong', fill: 'bg-danger', Icon: X },
   { key: 'skipped', label: 'Skipped', fill: 'bg-border-strong', Icon: Minus },
 ] as const;
 
-type Counts = { correct: number; wrong: number; skipped: number };
+type Counts = { right: number; wrong: number; skipped: number };
 
 /**
- * Correct / wrong / skipped as one stacked bar. Segments are separated by a
+ * Right / wrong / skipped as one stacked bar. Segments are separated by a
  * 2 px gap, and the legend pairs each colour with an icon and a word.
  */
 export function OutcomeBar({ counts, legend = true }: { counts: Counts; legend?: boolean }) {
-  const total = counts.correct + counts.wrong + counts.skipped || 1;
+  const total = counts.right + counts.wrong + counts.skipped || 1;
   return (
     <div className="flex flex-col gap-3">
       <div
@@ -59,7 +59,7 @@ export function OutcomeBar({ counts, legend = true }: { counts: Counts; legend?:
                 <Icon size={10} strokeWidth={3.5} aria-hidden />
               </span>
               {label}
-              <span className="font-semibold text-text tabular">{counts[key]}</span>
+              <span className="font-semibold text-text">{counts[key]}</span>
             </li>
           ))}
         </ul>

@@ -67,7 +67,7 @@ export function Segmented<T extends string>({
               <input type="radio" name={name} className="sr-only" checked={active} onChange={() => onChange(o.value)} />
               {o.label}
               {o.count !== undefined && (
-                <span className={cn('rounded-full px-1.5 text-xs tabular', active && 'bg-accent-subtle text-accent')}>{o.count}</span>
+                <span className={cn('rounded-full px-1.5 text-xs', active && 'bg-accent-subtle text-accent')}>{o.count}</span>
               )}
             </label>
           );

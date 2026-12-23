@@ -15,9 +15,9 @@ export default defineConfig({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
-          name: 'Mock Test: free exam practice',
-          short_name: 'Mock Test',
-          description: 'Free, open-source mock tests that show you what to study next.',
+          name: 'Mock Analysis: see where you lose marks',
+          short_name: 'Mock Analysis',
+          description: 'Add any mock or exam result and see what to study next.',
           start_url: '/',
           scope: '/',
           display: 'standalone',

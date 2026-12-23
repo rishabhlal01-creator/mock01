@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { ArrowRight, ChartNoAxesColumn, House, Moon, Sun } from 'lucide-react';
-import { exams } from '../../config/exams';
+import { CalendarDays, House, Moon, Plus, Sun, TrendingUp } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { cn } from '../../lib/cn';
-import { IconButton } from './Button';
+import { buttonClass, IconButton } from './Button';
 import { Logo } from './Logo';
 import { TopBar } from './TopBar';
 
 const LINKS = [
   { to: '/', label: 'Home', Icon: House },
-  { to: `/analytics/${exams[0].config.id}`, label: 'Analytics', Icon: ChartNoAxesColumn },
+  { to: '/plan', label: 'Study plan', Icon: CalendarDays },
+  { to: '/progress', label: 'Progress', Icon: TrendingUp },
 ];
 
-/** Page frame for every screen except the test: header, content, and a dock of glass controls on phones. */
+/** Page frame for every screen: header, content, and a dock of glass controls on phones. */
 export function AppShell({
   children,
   width = 'default',
@@ -50,6 +50,10 @@ export function AppShell({
               {label}
             </NavLink>
           ))}
+          <Link to="/add" className={buttonClass('primary')}>
+            <Plus size={16} aria-hidden />
+            Add a result
+          </Link>
         </nav>
         <IconButton
           variant="secondary"
@@ -77,7 +81,7 @@ export function AppShell({
           dock ? 'pb-28 sm:pb-8' : 'pb-8',
         )}
       >
-        Free and open source. Your answers stay in this browser. Not affiliated with any exam body.
+        Free and open source. Your results stay in this browser. Not affiliated with any exam body or test platform.
       </footer>
       {dock && <Dock />}
     </div>
@@ -85,7 +89,6 @@ export function AppShell({
 }
 
 function Dock() {
-  const testLink = exams.length === 1 ? `/exam/${exams[0].config.id}` : '/';
   return (
     <>
       <div aria-hidden className="fixed inset-x-0 bottom-0 z-10 h-28 fade-bottom sm:hidden" />
@@ -101,7 +104,7 @@ function Dock() {
             aria-label={label}
             className={({ isActive }) =>
               cn(
-                'relative flex size-14 shrink-0 items-center justify-center rounded-full shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)',
+                'relative flex size-12 shrink-0 items-center justify-center rounded-full shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)',
                 isActive ? 'text-accent' : 'text-text',
               )
             }
@@ -110,12 +113,12 @@ function Dock() {
           </NavLink>
         ))}
         <Link
-          to={testLink}
-          className="relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pr-1.5 pl-6 text-sm font-medium shadow-e2 glass-float glass-edge active:scale-(--m-press-scale)"
+          to="/add"
+          className="relative flex h-12 min-w-12 flex-1 items-center justify-end gap-2 rounded-full p-1 text-sm font-medium whitespace-nowrap shadow-e2 glass-float glass-edge active:scale-(--m-press-scale) min-[24rem]:h-14 min-[24rem]:justify-between min-[24rem]:pr-1.5 min-[24rem]:pl-6"
         >
-          Take a test
-          <span className="flex size-11 items-center justify-center rounded-full bg-accent-solid text-on-accent">
-            <ArrowRight size={18} aria-hidden />
+          <span className="max-[24rem]:sr-only">Add a result</span>
+          <span className="flex size-10 items-center justify-center rounded-full bg-accent-solid text-on-accent min-[24rem]:size-11">
+            <Plus size={18} aria-hidden />
           </span>
         </Link>
       </nav>
