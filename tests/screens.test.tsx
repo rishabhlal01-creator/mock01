@@ -1,90 +1,113 @@
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildPaper } from '../src/engine/paper';
-import { createSession, sessionReducer, type SessionAction } from '../src/engine/session';
-import type { Session } from '../src/engine/types';
-import { useTestSession } from '../src/hooks/useTestSession';
-import { ReviewScreen } from '../src/screens/ReviewScreen';
-import { getAttempt, saveAttempt } from '../src/storage/db';
-import { MIN, makeBank, testExam } from './helpers';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { exam } from '../src/config/exams';
+import { sampleResult } from '../src/config/sample';
+import { AddScreen } from '../src/screens/AddScreen';
+import { HomeScreen } from '../src/screens/HomeScreen';
+import { ReportScreen } from '../src/screens/ReportScreen';
+import { deleteResult, getTarget, listResults, saveResult, saveTarget } from '../src/storage/db';
 
-const run = (s: Session, ...a: SessionAction[]) => a.reduce(sessionReducer, s);
-const fresh = (id: string) => createSession(buildPaper(testExam, makeBank(3)), id, 0);
+const open = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/" element={<HomeScreen />} />
+        <Route path="/add" element={<AddScreen />} />
+        <Route path="/edit/:id" element={<AddScreen />} />
+        <Route path="/report/:id" element={<ReportScreen />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
+beforeEach(async () => {
+  localStorage.clear();
+  for (const r of await listResults(exam.id)) await deleteResult(r.id);
+  await saveTarget(exam.id, null);
+});
+afterEach(cleanup);
+
+describe('adding a result', () => {
+  it('goes from typed totals to a saved report', async () => {
+    const user = userEvent.setup();
+    open('/add');
+    await user.click(screen.getByRole('radio', { name: 'Totals only' }));
+    await user.type(screen.getByLabelText('Right'), '55');
+    await user.type(screen.getByLabelText('Wrong'), '0');
+    await user.type(screen.getByLabelText('Minutes used'), '41');
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(await screen.findByRole('heading', { name: 'Accurate, but leaving marks behind' })).toBeInTheDocument();
+    expect(screen.getByText('Score: 110 out of 200')).toBeInTheDocument();
+    expect((await listResults(exam.id))[0].sections[0]).toMatchObject({ right: 55, wrong: 0, minutes: 41 });
+  });
+
+  it('explains what is missing instead of saving', async () => {
+    const user = userEvent.setup();
+    open('/add');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Fill in at least one section');
+    expect(await listResults(exam.id)).toEqual([]);
+  });
+
+  it('keeps unsaved typing after a refresh', async () => {
+    const user = userEvent.setup();
+    open('/add');
+    await user.type(screen.getAllByLabelText('Right')[0], '18');
+    cleanup();
+    open('/add');
+    expect(screen.getAllByLabelText('Right')[0]).toHaveValue('18');
+    await user.click(screen.getByRole('button', { name: 'Start fresh' }));
+    expect(screen.getAllByLabelText('Right')[0]).toHaveValue('');
+  });
+
+  it('edits in place, keeping one result', async () => {
+    const user = userEvent.setup();
+    await saveResult({ ...sampleResult, id: 'e1' });
+    open('/edit/e1');
+    const name = await screen.findByLabelText('Name (optional)');
+    await user.clear(name);
+    await user.type(name, 'Renamed');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('heading', { name: /Renamed/ })).toBeInTheDocument();
+    const all = await listResults(exam.id);
+    expect(all).toHaveLength(1);
+    expect(all[0].sections).toEqual(sampleResult.sections);
+  });
 });
 
-async function openSession(s: Session) {
-  await saveAttempt(s);
-  let clock = 1000;
-  vi.spyOn(performance, 'now').mockImplementation(() => clock);
-  const hook = renderHook(() => useTestSession(s.id));
-  await waitFor(() => expect(hook.result.current.state.status).toBe('ready'));
-  const session = () => {
-    const st = hook.result.current.state;
-    if (st.status !== 'ready') throw new Error('not ready');
-    return st.session;
-  };
-  return { ...hook, session, advance: (ms: number) => (clock += ms) };
-}
-
-describe('useTestSession', () => {
-  it('gives time to the question that was on screen, to the millisecond', async () => {
-    const h = await openSession(fresh('time'));
-    h.advance(400);
-    act(() => h.result.current.dispatch({ type: 'save-next' }));
-    h.advance(250);
-    act(() => h.result.current.dispatch({ type: 'save-next' }));
-    expect(h.session().responses['a-1'].timeMs).toBe(400);
-    expect(h.session().responses['a-2'].timeMs).toBe(250);
-    expect(h.session().sections[0].remainingMs).toBe(15 * MIN - 650);
+describe('the report', () => {
+  it('shows the sample without saving anything', async () => {
+    open('/report/sample');
+    expect(await screen.findByText('This is a sample with made-up numbers.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(await listResults(exam.id)).toEqual([]);
   });
 
-  it('does not apply a click to the next section when time has just run out', async () => {
-    const h = await openSession(run(fresh('stale'), { type: 'tick', ms: 15 * MIN - 100, now: 0 }));
-    h.advance(200);
-    act(() => h.result.current.dispatch({ type: 'finish-section', now: 1 }));
-    expect(h.session().sectionIndex).toBe(1); // not 2
+  it('asks for topics when there are none, and does not invent weak ones', async () => {
+    await saveResult({ ...sampleResult, id: 'n1', sections: sampleResult.sections.map((s) => ({ ...s, topics: [] })) });
+    open('/report/n1');
+    expect(await screen.findByRole('link', { name: 'Add topics' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Topic map' })).toBeNull();
   });
 
-  it('saves changes so that reopening restores them', async () => {
-    const h = await openSession(fresh('persist'));
-    act(() => h.result.current.dispatch({ type: 'select', option: 2 }));
-    act(() => h.result.current.dispatch({ type: 'save-next' }));
-    await waitFor(async () => expect((await getAttempt('persist'))?.responses['a-1'].selected).toBe(2));
-    h.unmount();
+  it('remembers the target and shows a way to reach it', async () => {
+    const user = userEvent.setup();
+    await saveResult({ ...sampleResult, id: 't1' });
+    open('/report/t1');
+    await user.type(await screen.findByLabelText('Target score out of 200'), '140');
+    expect(screen.getByText('One way to get there')).toBeInTheDocument();
+    expect(await getTarget(exam.id)).toBe(140);
   });
-});
 
-describe('ReviewScreen', () => {
-  it('shows both answers and the explanation, and filters by outcome', async () => {
-    let s = fresh('review');
-    s = run(s, { type: 'select', option: 0 }, { type: 'save-next' }, { type: 'select', option: 1 }, { type: 'mark-next' });
-    s = run(s, ...Array(3).fill({ type: 'finish-section', now: 1 }));
-    await saveAttempt(s);
-    render(
-      <MemoryRouter initialEntries={['/review/review']}>
-        <Routes>
-          <Route path="/review/:attemptId" element={<ReviewScreen />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(await screen.findAllByText('Correct answer')).toHaveLength(9);
-
-    await userEvent.click(screen.getByRole('radio', { name: /^Wrong/ }));
-    expect(screen.getAllByText('Correct answer')).toHaveLength(1);
-    expect(screen.getByText('Your answer')).toBeInTheDocument();
-    expect(screen.getByText('Because.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Report wrong question/ })).toHaveAttribute('href', expect.stringContaining('a-2'));
-
-    await userEvent.click(screen.getByRole('radio', { name: /^Marked/ }));
-    expect(screen.getAllByText('Correct answer')).toHaveLength(1);
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Section B' }));
-    expect(screen.getByText('Nothing matches this filter')).toBeInTheDocument();
+  it('deletes after asking', async () => {
+    const user = userEvent.setup();
+    await saveResult({ ...sampleResult, id: 'd1' });
+    open('/report/d1');
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(within(document.querySelector('dialog')!).getByText('Delete'));
+    expect(await screen.findByText('Your first report')).toBeInTheDocument();
+    expect(await listResults(exam.id)).toEqual([]);
   });
 });

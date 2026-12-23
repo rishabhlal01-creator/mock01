@@ -1,16 +1,16 @@
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { TrendPoint } from '../../engine/analytics';
-import { formatPercent, formatScore, formatShortDate } from '../../lib/format';
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { TrendPoint } from '../../engine/insights';
+import { formatPercent, formatScore, formatShortDay } from '../../lib/format';
 
 /**
- * Score across attempts as one line over a light fill. Colours come from the design tokens,
- * so the chart follows light and dark themes.
+ * Score across tests as one line over a light fill. Colours come from the design tokens,
+ * so the chart follows light and dark themes. `target` is a share of full marks (0–1).
  */
-export function TrendChart({ points }: { points: TrendPoint[] }) {
+export function TrendChart({ points, target }: { points: TrendPoint[]; target?: number | null }) {
   const low = Math.min(0, ...points.map((p) => p.percent));
   return (
     <div className="flex flex-col gap-4">
-      <div className="h-60 w-full" role="img" aria-label={`Score trend over ${points.length} attempts. Details in the table below.`}>
+      <div className="h-60 w-full" role="img" aria-label={`Score trend over ${points.length} tests. Details in the table below.`}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--c-border)" strokeWidth={1} />
@@ -18,7 +18,9 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
               dataKey="number"
               tickLine={false}
               axisLine={false}
-              tickFormatter={(n: number) => `#${n}`}
+              tickFormatter={(n: number) => formatShortDay(points[n - 1].date)}
+              padding={{ left: 16, right: 16 }}
+              minTickGap={24}
               tick={{ fill: 'var(--c-text-subtle)', fontSize: 12 }}
               tickMargin={8}
             />
@@ -31,6 +33,15 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
               width={44}
               tick={{ fill: 'var(--c-text-subtle)', fontSize: 12 }}
             />
+            {target != null && (
+              <ReferenceLine
+                y={target}
+                stroke="var(--c-text-muted)"
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+                label={{ value: `Target ${formatPercent(target)}`, position: 'insideTopLeft', fill: 'var(--c-text-muted)', fontSize: 12 }}
+              />
+            )}
             <Tooltip
               cursor={{ stroke: 'var(--c-border-strong)', strokeWidth: 1 }}
               content={({ active, payload }) => {
@@ -39,12 +50,12 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
                 return (
                   <div className="rounded-md relative glass-float glass-edge px-4 py-3 text-xs shadow-e2">
                     <p className="mb-1 font-semibold text-text">
-                      Attempt {p.number} · {formatShortDate(p.date)}
+                      {p.name} · {formatShortDay(p.date)}
                     </p>
-                    <p className="text-text-muted tabular">
-                      Score {formatScore(p.score)} / {p.maxScore} ({formatPercent(p.percent)})
+                    <p className="text-text-muted">
+                      Score {formatScore(p.score)} / {p.max} ({formatPercent(p.percent)})
                     </p>
-                    <p className="text-text-muted tabular">Accuracy {formatPercent(p.accuracy)}</p>
+                    <p className="text-text-muted">Accuracy {formatPercent(p.accuracy)}</p>
                   </div>
                 );
               }}
@@ -73,19 +84,19 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         <table className="mt-2 w-full text-left text-sm">
           <thead className="text-xs text-text-muted">
             <tr>
-              <th scope="col" className="py-2 font-medium">Attempt</th>
+              <th scope="col" className="py-2 font-medium">Test</th>
               <th scope="col" className="py-2 font-medium">Date</th>
               <th scope="col" className="py-2 text-right font-medium">Score</th>
               <th scope="col" className="py-2 text-right font-medium">Accuracy</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border border-t border-border tabular">
+          <tbody className="divide-y divide-border border-t border-border">
             {points.map((p) => (
-              <tr key={p.attemptId}>
+              <tr key={p.id}>
                 <td className="py-2">#{p.number}</td>
-                <td className="py-2">{formatShortDate(p.date)}</td>
+                <td className="py-2">{formatShortDay(p.date)}</td>
                 <td className="py-2 text-right">
-                  {formatScore(p.score)} / {p.maxScore}
+                  {formatScore(p.score)} / {p.max}
                 </td>
                 <td className="py-2 text-right">{formatPercent(p.accuracy)}</td>
               </tr>

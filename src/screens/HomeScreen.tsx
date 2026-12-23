@@ -1,47 +1,41 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { ChevronRight, Clock, Download, History, Play, Star, Trash2 } from 'lucide-react';
-import { exams, getExam, type ExamEntry } from '../config/exams';
-import { sectionStats } from '../engine/analytics';
-import { scoreSession } from '../engine/scoring';
-import type { Session } from '../engine/types';
-import { useAttempts } from '../hooks/useAttempts';
-import { useExamCounts } from '../hooks/useExamCounts';
+import { lazy, Suspense } from 'react';
+import { Link } from 'react-router';
+import { ChevronRight, Download, Plus, Star } from 'lucide-react';
+import { exam } from '../config/exams';
+import { sectionTotals, topicAreas, trend } from '../engine/insights';
+import { fullMarks, overall } from '../engine/score';
+import type { Result } from '../engine/types';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import { formatClock, formatDate, formatPercent, formatScore } from '../lib/format';
+import { useResults } from '../hooks/useResults';
 import { cn } from '../lib/cn';
-import { deleteAttempt } from '../storage/db';
+import { formatDay, formatPercent, formatScore } from '../lib/format';
+import { Block } from '../components/report/Block';
 import { SectionIcon } from '../components/SectionIcon';
-import { Artwork } from '../components/ui/Artwork';
 import { AppShell } from '../components/ui/AppShell';
+import { Artwork } from '../components/ui/Artwork';
 import { OutcomeBar } from '../components/ui/Bars';
 import { Button, buttonClass } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { Modal } from '../components/ui/Dialog';
 import { Ring } from '../components/ui/Ring';
 import { Skeleton } from '../components/ui/Skeleton';
-import { EmptyState, ErrorState } from '../components/ui/State';
+import { ErrorState } from '../components/ui/State';
+
+const TrendChart = lazy(() => import('../components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 
 export function HomeScreen() {
-  const { state, reload } = useAttempts();
+  const { state, reload } = useResults();
   const install = useInstallPrompt();
-  const [discard, setDiscard] = useState<Session | null>(null);
-
-  const attempts = state.status === 'ready' ? state.data : [];
-  const inProgress = attempts.filter((a) => a.status === 'in-progress');
-  const done = attempts.filter((a) => a.status === 'submitted');
+  const results = state.status === 'ready' ? state.results : [];
 
   return (
     <AppShell>
       <section className="mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-10">
         <div className="flex flex-col gap-3">
-          <h1 className="text-4xl font-light sm:text-5xl">
+          <h1 className="text-4xl font-light text-balance sm:text-5xl">
             <span className="block">{greeting()},</span>
-            <span className="block">ready to practise?</span>
+            <span className="block">{results.length ? "here's where you stand" : 'how did your test go?'}</span>
           </h1>
-          <p className="max-w-md text-base text-text-muted">
-            Sit a calm, realistic mock. Then know exactly what to study next.
-          </p>
+          <p className="max-w-lg text-base text-pretty text-text-muted">Add your result from any mock or the real exam. See where you lost marks, and what to study next.</p>
         </div>
         {install && (
           <Button icon={<Download size={16} strokeWidth={1.75} aria-hidden />} onClick={install}>
@@ -50,199 +44,139 @@ export function HomeScreen() {
         )}
       </section>
 
-      {inProgress.length > 0 && (
-        <section aria-labelledby="resume" className="mb-6 flex flex-col gap-4">
-          <h2 id="resume" className="sr-only">
-            Continue where you left off
-          </h2>
-          {inProgress.map((a) => (
-            <ResumeCard key={a.id} attempt={a} onDiscard={() => setDiscard(a)} />
-          ))}
-        </section>
+      {state.status === 'loading' && <Skeleton className="h-92 rounded-xl" />}
+      {state.status === 'error' && (
+        <Card>
+          <ErrorState title="Couldn't load your results" description="Your browser blocked access to saved data. Private browsing can cause this." action={<Button onClick={reload}>Try again</Button>} />
+        </Card>
       )}
-
-      <section aria-label="Exams" className="mb-6 flex flex-col gap-6">
-        {exams.map((e) => (
-          <ExamCard key={e.config.id} exam={e} attempts={done.filter((a) => a.examId === e.config.id)} />
-        ))}
-      </section>
-
-      <section aria-labelledby="past" className="mt-10 flex flex-col gap-4">
-        <h2 id="past" className="text-lg font-normal">
-          Recent tests
-        </h2>
-        {state.status === 'loading' && (
-          <Card className="flex flex-col gap-4 p-4">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-12" />
-            ))}
-          </Card>
-        )}
-        {state.status === 'error' && (
-          <Card>
-            <ErrorState
-              title="Couldn't load your attempts"
-              description="Your browser blocked access to saved data. Private browsing can cause this."
-              action={<Button onClick={reload}>Try again</Button>}
-            />
-          </Card>
-        )}
-        {state.status === 'ready' && done.length === 0 && (
-          <Card>
-            <EmptyState
-              icon={<History size={22} aria-hidden />}
-              title="No attempts yet"
-              description="Finish your first test and your scores will show up here."
-            />
-          </Card>
-        )}
-        {done.length > 0 && (
-          <Card className="overflow-hidden">
-            <ul className="divide-y divide-border">
-              {done.map((a, i) => (
-                <AttemptRow key={a.id} attempt={a} index={i} />
-              ))}
-            </ul>
-          </Card>
-        )}
-      </section>
-
-      <Modal
-        open={discard !== null}
-        onClose={() => setDiscard(null)}
-        title="Discard this test?"
-        footer={
-          <>
-            <Button onClick={() => setDiscard(null)}>Keep it</Button>
-            <Button
-              variant="danger"
-              icon={<Trash2 size={16} aria-hidden />}
-              onClick={async () => {
-                if (discard) await deleteAttempt(discard.id);
-                setDiscard(null);
-                reload();
-              }}
-            >
-              Discard
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-text-muted">Your answers so far will be deleted. This can't be undone.</p>
-      </Modal>
+      {state.status === 'ready' && (
+        <div className="flex flex-col gap-6">
+          <Hero latest={results[0]} />
+          {results.length > 0 && <Dashboard results={results} target={state.target} />}
+        </div>
+      )}
     </AppShell>
   );
 }
 
-function ResumeCard({ attempt, onDiscard }: { attempt: Session; onDiscard: () => void }) {
-  const navigate = useNavigate();
-  const exam = getExam(attempt.examId)?.config;
-  const section = attempt.paper.sections[attempt.sectionIndex];
+function Hero({ latest }: { latest?: Result }) {
+  const score = latest && overall(latest, exam.marking);
   return (
-    <Card className="flex animate-rise flex-wrap items-center gap-4 p-4 sm:p-6">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent">
-        <Play size={18} aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="font-semibold">{exam?.name ?? 'Test'}</p>
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
-          <span>
-            Section {attempt.sectionIndex + 1} of {attempt.paper.sections.length}: {section.name}
-          </span>
-          <span className="flex items-center gap-1 tabular">
-            <Clock size={12} aria-hidden />
-            {formatClock(attempt.sections[attempt.sectionIndex].remainingMs)} left
-          </span>
-        </p>
-      </div>
-      <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
-        <Button variant="ghost" onClick={onDiscard}>
-          Discard
-        </Button>
-        <Button variant="primary" onClick={() => navigate(`/test/${attempt.id}`)}>
-          Resume
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function ExamCard({ exam, attempts }: { exam: ExamEntry; attempts: Session[] }) {
-  const { config } = exam;
-  const counts = useExamCounts(exam);
-  const fullCount = config.sections.reduce((n, s) => n + s.questionCount, 0);
-  const minutes = config.sections.reduce((n, s) => n + s.durationMinutes, 0);
-  const available = counts?.reduce((a, b) => a + b, 0);
-  return (
-    <>
-      <div className="relative animate-rise overflow-hidden rounded-xl bg-surface shadow-e2 glass-edge">
-        <Artwork className="absolute inset-0 size-full object-[72%_0] max-sm:h-64 max-sm:mask-fade-down sm:object-[80%_50%]" />
-        <div className="relative p-3 pt-56 sm:flex sm:min-h-92 sm:max-w-md sm:items-center sm:p-6">
-          <div className="relative flex w-full flex-col gap-5 rounded-lg p-6 glass-art glass-edge sm:p-8">
-            <p className="flex items-center gap-2 text-sm text-text-muted">
-              <Star size={14} className="fill-current text-accent" aria-hidden />
-              Full mock test
-            </p>
-            <div className="flex flex-col gap-2">
-              <h2 className="text-3xl font-light">{config.name}</h2>
-              <p className="text-sm text-text-muted tabular">
-                {minutes} min · {config.sections.length} sections · +{config.marking.correct} /{' '}
-                {formatScore(config.marking.wrong)}
+    <div className="relative animate-rise overflow-hidden rounded-xl bg-surface shadow-e2 glass-edge">
+      <Artwork className="absolute inset-0 size-full object-[72%_0] max-sm:h-64 max-sm:mask-fade-down sm:object-[80%_50%]" />
+      <div className="relative p-3 pt-48 sm:flex sm:min-h-92 sm:max-w-md sm:items-center sm:p-6">
+        <div className="relative flex w-full flex-col gap-5 rounded-lg p-6 glass-art glass-edge sm:p-8">
+          <p className="flex items-center gap-2 text-sm text-text-muted">
+            <Star size={14} className="fill-current text-accent" aria-hidden />
+            {latest ? 'Latest result' : exam.name}
+          </p>
+          {latest && score ? (
+            <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-normal">{latest.name}</h2>
+              <p className="text-4xl font-light">
+                {formatScore(score.score)} <span className="text-lg text-text-muted">/ {formatScore(score.max)}</span>
               </p>
-              {available !== undefined && available < fullCount && (
-                <p className="text-sm text-text-muted">
-                  Sample set: {available} of {fullCount} questions so far
-                </p>
-              )}
+              <p className="text-sm text-text-muted">
+                {formatPercent(score.accuracy)} accuracy · {score.attempted} of {score.total} attempted
+              </p>
             </div>
-            <Link to={`/exam/${config.id}`} className={buttonClass('primary', 'self-start')}>
-              <Play size={16} strokeWidth={1.75} aria-hidden />
-              Start session
-            </Link>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-3xl font-light">Your first report</h2>
+              <p className="text-sm text-text-muted">Takes about a minute. No login, and your numbers never leave this browser.</p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {latest ? (
+              <Link to={`/report/${latest.id}`} className={buttonClass('primary')}>
+                Open report
+              </Link>
+            ) : (
+              <>
+                <Link to="/add" className={buttonClass('primary')}>
+                  <Plus size={16} aria-hidden />
+                  Add a result
+                </Link>
+                <Link to="/report/sample" className={buttonClass('secondary')}>
+                  See a sample
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
-      <SectionTiles exam={exam} attempts={attempts} />
+    </div>
+  );
+}
+
+function Dashboard({ results, target }: { results: Result[]; target: number | null }) {
+  const points = trend(results, exam.marking);
+  const topics = topicAreas(results, exam).filter((a) => a.lost > 0);
+  return (
+    <>
+      <SectionTiles results={results} />
+      {points.length > 1 && (
+        <Block title="Your progress" note="Score as a share of full marks, across every result.">
+          <Suspense fallback={<Skeleton className="h-60" />}>
+            <TrendChart points={points} target={target && target / fullMarks(exam)} />
+          </Suspense>
+        </Block>
+      )}
+      {topics.length > 0 && (
+        <Block title="What to study next" note={results.length > 1 ? 'The topics that cost you the most marks across all your results.' : 'The topics that cost you the most marks.'}>
+          <ol className="grid gap-6 md:grid-cols-3">
+            {topics.slice(0, 3).map((a) => (
+              <li key={a.id} className="flex flex-col gap-1">
+                <h3 className="text-base font-medium">{a.name}</h3>
+                <p className="text-xs text-text-subtle">
+                  {a.sectionName} · {formatScore(a.lost)} marks lost
+                </p>
+                <p className="mt-1 text-sm text-text-muted">{a.topic?.tip}</p>
+              </li>
+            ))}
+          </ol>
+        </Block>
+      )}
+      <section aria-labelledby="results" className="mt-4 flex flex-col gap-4">
+        <h2 id="results" className="text-lg font-normal">
+          Your results
+        </h2>
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {results.map((r) => (
+              <ResultRow key={r.id} result={r} />
+            ))}
+          </ul>
+        </Card>
+      </section>
     </>
   );
 }
 
 /** One tile per section, with accuracy so far. The weakest glows gold: focus there. */
-function SectionTiles({ exam, attempts }: { exam: ExamEntry; attempts: Session[] }) {
-  const { config } = exam;
-  const stats = sectionStats(attempts, config.marking);
-  const attempted = stats.filter((s) => s.correct + s.wrong > 0);
-  const lowest = Math.min(...attempted.map((s) => s.accuracy));
-  const focus = lowest < 1 ? attempted.find((s) => s.accuracy === lowest)?.id : undefined;
+function SectionTiles({ results }: { results: Result[] }) {
+  const totals = sectionTotals(results, exam).filter((t) => t.score.attempted > 0);
+  if (totals.length === 0) return null;
+  const lowest = Math.min(...totals.map((t) => t.score.accuracy));
+  const focus = totals.length > 1 && lowest < 1 ? totals.find((t) => t.score.accuracy === lowest)?.sectionId : undefined;
   return (
-    <Card className="flex animate-rise flex-col gap-5 p-4 sm:p-6" style={{ animationDelay: '80ms' }}>
-      <h2 className="text-base font-normal">Sections</h2>
+    <Card className="flex animate-rise flex-col gap-5 p-4 sm:p-6">
+      <h2 className="text-base font-normal">Accuracy by section</h2>
       <ul className="grid grid-cols-4 gap-1 sm:gap-2">
-        {config.sections.map((s) => {
-          const stat = attempted.find((x) => x.id === s.id);
+        {exam.sections.map((s) => {
+          const total = totals.find((t) => t.sectionId === s.id);
           const isFocus = s.id === focus;
           return (
-            <li key={s.id}>
-              <Link
-                to={attempts.length ? `/analytics/${config.id}?section=${s.id}` : `/exam/${config.id}`}
-                className="group flex flex-col items-center gap-2 rounded-md text-center"
-              >
-                <span
-                  className={cn(
-                    'relative flex size-14 items-center justify-center rounded-md shadow-e0 glass-edge transition-transform duration-(--m-base) ease-standard group-hover:-translate-y-0.5 sm:size-16',
-                    isFocus ? 'bg-accent-subtle text-accent' : 'bg-secondary text-text',
-                  )}
-                >
-                  <SectionIcon icon={s.icon} />
-                </span>
-                <span className="text-xs sm:text-sm">{s.shortName}</span>
-                {stat && (
-                  <span className={cn('text-xs tabular', isFocus ? 'text-accent' : 'text-text-subtle')}>
-                    {formatPercent(stat.accuracy)}
-                    {isFocus && <span className="block font-medium">Focus</span>}
-                  </span>
-                )}
-              </Link>
+            <li key={s.id} className="flex flex-col items-center gap-2 text-center">
+              <span className={cn('relative flex size-14 items-center justify-center rounded-md shadow-e0 glass-edge sm:size-16', isFocus ? 'bg-accent-subtle text-accent' : 'bg-secondary text-text')}>
+                <SectionIcon icon={s.icon} />
+              </span>
+              <span className="text-xs sm:text-sm">{s.shortName}</span>
+              <span className={cn('text-xs', isFocus ? 'text-accent' : 'text-text-subtle')}>
+                {total ? formatPercent(total.score.accuracy) : '–'}
+                {isFocus && <span className="block font-medium">Focus</span>}
+              </span>
             </li>
           );
         })}
@@ -251,27 +185,20 @@ function SectionTiles({ exam, attempts }: { exam: ExamEntry; attempts: Session[]
   );
 }
 
-function AttemptRow({ attempt, index }: { attempt: Session; index: number }) {
-  const exam = getExam(attempt.examId)?.config;
-  if (!exam) return null;
-  const { overall } = scoreSession(attempt, exam.marking);
+function ResultRow({ result }: { result: Result }) {
+  const score = overall(result, exam.marking);
   return (
-    <li className="animate-rise" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
-      <Link
-        to={`/result/${attempt.id}`}
-        className="group flex items-center gap-4 p-4 transition-colors duration-(--m-fast) hover:bg-surface-subtle sm:px-6"
-      >
-        <Ring value={overall.score / overall.maxScore} className="size-14">
-          <span className="text-sm font-medium tabular">{formatScore(overall.score)}</span>
+    <li>
+      <Link to={`/report/${result.id}`} className="flex items-center gap-4 p-4 transition-colors duration-(--m-fast) hover:bg-surface-subtle sm:px-6">
+        <Ring value={score.score / score.max} className="size-14">
+          <span className="text-sm font-medium">{formatScore(score.score)}</span>
         </Ring>
-        <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
-          <p className="truncate text-base">{exam.name}</p>
-          <p className="text-xs text-text-subtle tabular">
-            {formatDate(attempt.submittedAt ?? attempt.createdAt)} · {formatPercent(overall.accuracy)} accuracy
-          </p>
+        <div className="min-w-0 flex-1 sm:w-60 sm:flex-none">
+          <p className="truncate text-base">{result.name}</p>
+          <p className="text-xs text-text-subtle">{[formatDay(result.date), result.kind === 'real' ? 'Real exam' : result.platform].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="hidden flex-1 sm:block">
-          <OutcomeBar counts={overall} legend={false} />
+          <OutcomeBar counts={score} legend={false} />
         </div>
         <span className="relative flex size-touch shrink-0 items-center justify-center rounded-full bg-secondary shadow-e0 glass-edge">
           <ChevronRight size={18} strokeWidth={1.75} aria-hidden />

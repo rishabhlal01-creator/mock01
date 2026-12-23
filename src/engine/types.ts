@@ -1,17 +1,10 @@
-/** One question as stored in the JSON question bank. */
-export interface Question {
+export interface Topic {
   id: string;
-  /** Must match a section id in the exam config. */
-  section: string;
-  topic: string;
-  question: string;
-  options: string[];
-  /** Index of the correct option, counting from 0. */
-  answer: number;
-  explanation: string;
-  difficulty: 'easy' | 'medium' | 'hard';
-  /** Where the question came from, e.g. "AI-generated". Shown to students. */
-  source: string;
+  name: string;
+  /** Roughly how many questions a paper has. An estimate, always labelled as one. */
+  perPaper: number;
+  /** One line on how to prepare it. */
+  tip: string;
 }
 
 export interface SectionConfig {
@@ -21,85 +14,59 @@ export interface SectionConfig {
   shortName: string;
   /** Tile icon; see src/components/SectionIcon.tsx for the choices. */
   icon: 'reasoning' | 'awareness' | 'maths' | 'language' | 'general';
-  /** Target number of questions. Fewer are used if the bank is smaller. */
   questionCount: number;
   durationMinutes: number;
+  topics: Topic[];
 }
 
 export interface MarkingScheme {
   correct: number;
+  /** Negative, e.g. -0.5. */
   wrong: number;
-  unattempted: number;
 }
 
 export interface ExamConfig {
   id: string;
   name: string;
-  description: string;
   sections: SectionConfig[];
   marking: MarkingScheme;
-  shuffleQuestions: boolean;
-  shuffleOptions: boolean;
 }
 
-/** A section of a built paper: the questions a student will actually see. */
-export interface PaperSection {
+export interface TopicResult {
+  topicId: string;
+  right: number;
+  wrong: number;
+  skipped: number;
+}
+
+export interface SectionResult {
+  /** A section id from the exam, or OVERALL when only totals are known. */
+  sectionId: string;
+  total: number;
+  right: number;
+  wrong: number;
+  /** Minutes used; null when the student doesn't know. */
+  minutes: number | null;
+  /** Empty when topics were not entered. */
+  topics: TopicResult[];
+}
+
+export const OVERALL = 'overall';
+
+/** One mock or real exam, as entered by the student. */
+export interface Result {
   id: string;
+  examId: string;
+  kind: 'mock' | 'real';
+  platform: string;
   name: string;
-  durationMs: number;
-  questionIds: string[];
-}
-
-/**
- * A paper is a frozen snapshot of the questions for one attempt, so editing
- * the question bank later never changes a past attempt's review.
- */
-export interface Paper {
-  examId: string;
-  sections: PaperSection[];
-  questions: Record<string, Question>;
-}
-
-export interface Response {
-  /** Saved option index, or null when not answered. */
-  selected: number | null;
-  marked: boolean;
-  visited: boolean;
-  /** Time spent with this question on screen. */
-  timeMs: number;
-}
-
-export type SectionStatus = 'upcoming' | 'active' | 'locked';
-
-export interface SectionProgress {
-  remainingMs: number;
-  status: SectionStatus;
-}
-
-export interface Session {
-  id: string;
-  examId: string;
+  /** Day of the test, YYYY-MM-DD. */
+  date: string;
   createdAt: number;
-  updatedAt: number;
-  submittedAt: number | null;
-  status: 'in-progress' | 'submitted';
-  paper: Paper;
-  sectionIndex: number;
-  /** Index within the current section. */
-  questionIndex: number;
-  /**
-   * Option picked on the current question but not yet saved with
-   * Save & Next or Mark for Review. Like the real exam, it is dropped if
-   * the student moves to another question without saving.
-   */
-  draft: number | null;
-  responses: Record<string, Response>;
-  sections: SectionProgress[];
+  sections: SectionResult[];
+  rank: number | null;
+  takers: number | null;
+  percentile: number | null;
+  /** Answers the student guessed, and how many of those were right. */
+  guesses: { total: number; right: number } | null;
 }
-
-export type PaletteState =
-  | 'not-visited'
-  | 'not-answered'
-  | 'answered'
-  | 'marked'
-  | 'answered-marked';
