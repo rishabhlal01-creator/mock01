@@ -1,12 +1,19 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { BrowserRouter, HashRouter, Link, Route, Routes } from 'react-router';
 import { HomeScreen } from './screens/HomeScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { TestScreen } from './screens/TestScreen';
 import { EmptyState } from './components/ui/State';
 
+/**
+ * Normal builds use clean URLs (Cloudflare Pages serves index.html for every
+ * path). `npm run build:preview` makes a build with relative asset paths and
+ * hash URLs, for hosts that can only serve plain files from a sub-folder.
+ */
+const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
+
 export function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/" element={<HomeScreen />} />
         <Route path="/test/:attemptId" element={<TestScreen />} />
@@ -25,6 +32,6 @@ export function App() {
           }
         />
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }

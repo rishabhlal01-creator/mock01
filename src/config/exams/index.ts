@@ -1,9 +1,16 @@
 import type { ExamConfig, Question } from '../../engine/types';
 import { sscCglTier1 } from './ssc-cgl-tier1';
+import cglReasoning from '../../data/questions/ssc-cgl-tier1/reasoning.json';
+import cglAwareness from '../../data/questions/ssc-cgl-tier1/general-awareness.json';
+import cglQuant from '../../data/questions/ssc-cgl-tier1/quantitative-aptitude.json';
+import cglEnglish from '../../data/questions/ssc-cgl-tier1/english.json';
 
 export interface ExamEntry {
   config: ExamConfig;
-  /** Loaded on demand so each exam's questions are a separate download. */
+  /**
+   * Returns the exam's questions. Async so a large bank can later be loaded
+   * on demand with import(); small banks are simply bundled.
+   */
   loadQuestions: () => Promise<Question[]>;
 }
 
@@ -11,15 +18,7 @@ export interface ExamEntry {
 export const exams: ExamEntry[] = [
   {
     config: sscCglTier1,
-    loadQuestions: async () => {
-      const files = await Promise.all([
-        import('../../data/questions/ssc-cgl-tier1/reasoning.json'),
-        import('../../data/questions/ssc-cgl-tier1/general-awareness.json'),
-        import('../../data/questions/ssc-cgl-tier1/quantitative-aptitude.json'),
-        import('../../data/questions/ssc-cgl-tier1/english.json'),
-      ]);
-      return files.flatMap((f) => f.default as Question[]);
-    },
+    loadQuestions: async () => [cglReasoning, cglAwareness, cglQuant, cglEnglish].flat() as Question[],
   },
 ];
 
