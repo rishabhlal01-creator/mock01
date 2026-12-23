@@ -28,6 +28,10 @@ If the browser blocks IndexedDB (some private modes, sandboxed frames), tests ar
 
 `public/_redirects` sends every URL to the app, and `public/_headers` sets caching and security headers.
 
+### Deploy to Vercel
+
+Import the repository in Vercel; it detects Vite and needs no settings. `vercel.json` handles page links and headers.
+
 ### Install and offline use
 
 The app is an installable PWA. After the first visit everything, including tests and analytics, works offline. Icons are rendered from the logo with `node scripts/make-icons.cjs` (needs Playwright).
