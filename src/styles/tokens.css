@@ -1,0 +1,126 @@
+/*
+ * Design tokens: the only place raw colour, type, spacing, radius,
+ * elevation and motion values live. Components use them through the
+ * Tailwind theme in index.css, never directly as hex or px values.
+ *
+ * Contrast pairs are checked by tests/contrast.test.ts (WCAG AA).
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Colour: warm neutrals */
+  --c-canvas: #faf9f7;          /* page background */
+  --c-surface: #ffffff;         /* cards, panels */
+  --c-surface-subtle: #f4f2ee;  /* hover, secondary fills */
+  --c-surface-sunken: #ebe8e2;  /* pressed, tracks */
+  --c-border: #e4e0d8;
+  --c-border-strong: #8c857a;   /* outlines that must be seen (3:1) */
+  --c-text: #1f1d1a;
+  --c-text-muted: #57524a;
+  --c-text-subtle: #6e685e;
+
+  /* Colour: one indigo accent */
+  --c-accent: #4338ca;          /* text, icons, outlines on light surfaces */
+  --c-accent-solid: #4f46e5;    /* filled buttons and chips */
+  --c-accent-solid-hover: #4338ca;
+  --c-on-accent: #ffffff;
+  --c-accent-subtle: #eef0fe;   /* tinted backgrounds */
+  --c-focus: #4f46e5;
+
+  /* Colour: status */
+  --c-success: #1c6e45;
+  --c-success-subtle: #e6f3eb;
+  --c-danger: #b42318;
+  --c-danger-subtle: #fcecea;
+  --c-warning: #7f5300;
+  --c-warning-subtle: #fbf0d9;
+
+  --c-scrim: rgb(31 29 26 / 0.4);
+
+  /* Elevation */
+  --e-1: 0 1px 2px rgb(31 29 26 / 0.06), 0 0 0 1px rgb(31 29 26 / 0.04);
+  --e-2: 0 4px 12px rgb(31 29 26 / 0.08), 0 1px 2px rgb(31 29 26 / 0.06);
+  --e-3: 0 16px 40px rgb(31 29 26 / 0.16), 0 2px 6px rgb(31 29 26 / 0.08);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-canvas: #161513;
+  --c-surface: #1e1d1a;
+  --c-surface-subtle: #262421;
+  --c-surface-sunken: #2f2d29;
+  --c-border: #36332e;
+  --c-border-strong: #807a70;
+  --c-text: #eeebe5;
+  --c-text-muted: #b8b2a8;
+  --c-text-subtle: #9a948a;
+
+  --c-accent: #a5abfb;
+  --c-accent-solid: #8b93f8;
+  --c-accent-solid-hover: #a5abfb;
+  --c-on-accent: #15142b;
+  --c-accent-subtle: #25264a;
+  --c-focus: #a5abfb;
+
+  --c-success: #6fcf97;
+  --c-success-subtle: #1b3326;
+  --c-danger: #f4978e;
+  --c-danger-subtle: #3d1f1c;
+  --c-warning: #e8b85a;
+  --c-warning-subtle: #3a2e14;
+
+  --c-scrim: rgb(0 0 0 / 0.6);
+
+  --e-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --e-2: 0 4px 12px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --e-3: 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+:root {
+  /* Type: Inter, 1.125-ish scale, line heights on the 4 px grid */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --t-xs: 0.75rem;   --t-xs-lh: 1rem;       /* 12 / 16 */
+  --t-sm: 0.875rem;  --t-sm-lh: 1.25rem;    /* 14 / 20 */
+  --t-base: 1rem;    --t-base-lh: 1.5rem;   /* 16 / 24 */
+  --t-lg: 1.125rem;  --t-lg-lh: 1.75rem;    /* 18 / 28 */
+  --t-xl: 1.25rem;   --t-xl-lh: 1.75rem;    /* 20 / 28 */
+  --t-2xl: 1.5rem;   --t-2xl-lh: 2rem;      /* 24 / 32 */
+  --t-3xl: 1.875rem; --t-3xl-lh: 2.25rem;   /* 30 / 36 */
+
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-semibold: 600;
+
+  /* Spacing: 4 px base unit; use multiples of 2 (8 px) for layout */
+  --space-unit: 0.25rem;
+  --size-touch: 2.75rem; /* 44 px minimum touch target */
+
+  /* Radius */
+  --r-sm: 0.375rem;  /* 6 px: chips, inputs */
+  --r-md: 0.5rem;    /* 8 px: buttons */
+  --r-lg: 0.75rem;   /* 12 px: cards */
+  --r-xl: 1rem;      /* 16 px: sheets, dialogs */
+  --r-full: 9999px;
+
+  /* Motion: subtle and quick */
+  --m-fast: 120ms;
+  --m-base: 200ms;
+  --m-slow: 280ms;
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* slight overshoot for pops */
+  --m-press-scale: 0.97;  /* buttons shrink this much while pressed */
+  --m-shift: 0.5rem;      /* distance content slides when it enters */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-fast: 0ms;
+    --m-base: 0ms;
+    --m-slow: 0ms;
+  }
+}

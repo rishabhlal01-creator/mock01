@@ -1,1 +1,95 @@
-# mock01
+# Mock Test
+
+A free, open-source mock test app. Take a realistic timed mock, then see exactly what to study next.
+
+- No backend, no login, no paid APIs, no trackers. Everything is saved in your browser (IndexedDB).
+- First exam: **SSC CGL Tier 1** pattern: 4 sections × 25 questions, 15 minutes per section, +2 / −0.5.
+- The sample question bank has **5 original, AI-generated questions per section**, each answer checked by a test.
+
+> Not affiliated with the Staff Selection Commission. Exam names describe the pattern only.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # scoring, timer, section locking, storage, question data, contrast
+npm run build      # type-check and build to dist/
+```
+
+### Deploy to Cloudflare Pages
+
+Build command `npm run build`, output directory `dist`. `public/_redirects` sends every URL to the app.
+
+## How the test works
+
+- **Save & Next** saves the picked option and moves on. Moving away without saving drops the pick, as in the real exam.
+- **Mark for Review & Next** saves the pick (if any) and flags the question. Answered-and-marked questions are scored.
+- **Clear** removes the answer.
+- Each section has its own timer. When it reaches 0 the section **locks** and the next one starts. You can also finish a section early; its unused time is lost.
+- Progress is saved after every action and every second. A refresh restores everything. The timer only runs while the test page is open.
+
+Keyboard: `1`–`4` / `A`–`D` choose, `Enter` / `N` save & next, `M` mark, `C` clear, `P` / `←` previous, `G` palette, `?` all shortcuts.
+
+## Add questions
+
+Questions live in `src/data/questions/<exam-id>/`, one JSON file per section. Each question:
+
+```json
+{
+  "id": "cgl1-qa-006",
+  "section": "quantitative-aptitude",
+  "topic": "Percentage",
+  "question": "What is 15% of 240?",
+  "options": ["32", "36", "38", "42"],
+  "answer": 1,
+  "explanation": "15% of 240 = 0.15 × 240 = 36.",
+  "difficulty": "easy",
+  "source": "AI-generated"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `id` | Unique across the exam. Never reuse or change an id: past attempts refer to it. |
+| `section` | One of the section ids in the exam config. |
+| `topic` | Free text. Add a practice tip for new topics in `src/data/topics/<exam-id>.json`. |
+| `question` | Text. Use `\n` for a line break. |
+| `options` | 2 or more distinct choices. |
+| `answer` | Index of the correct option, **counting from 0**. |
+| `difficulty` | `easy`, `medium` or `hard`. |
+| `source` | Where it came from, e.g. `AI-generated` or `Contributed by @name`. Write your own questions; don't copy coaching material. |
+
+Run `npm test` after editing. It fails with a clear message for duplicate ids, a wrong `answer` index, an unknown section, and other mistakes.
+
+Any number of questions works. Each section uses up to its configured `questionCount` (25); with fewer, it uses all of them, and the maximum score adjusts.
+
+## Add an exam
+
+1. Create `src/config/exams/<exam-id>.ts` with the pattern: sections, question count and minutes per section, marking scheme, shuffle switches. Copy `ssc-cgl-tier1.ts` as a start.
+2. Add question files under `src/data/questions/<exam-id>/` and topic tips in `src/data/topics/<exam-id>.json`.
+3. Register it in `src/config/exams/index.ts` with a `loadQuestions` function that imports those files.
+
+The tests automatically validate every registered exam's questions.
+
+## Design system
+
+All colour, type, spacing (4 px base), radius, elevation and motion values live in `src/styles/tokens.css`, with light and dark themes. `src/styles/index.css` maps them into Tailwind and removes Tailwind's default palette, so components can only use tokens. `tests/contrast.test.ts` checks the colour pairs against WCAG AA.
+
+## Project layout
+
+```
+src/
+  config/      app settings and exam configs
+  data/        question banks and topic tips (JSON)
+  engine/      plain TypeScript: paper building, session reducer and timer, scoring, validation
+  storage/     IndexedDB
+  hooks/       session clock and saving, shortcuts, theme, media query
+  components/  ui/ (Button, Modal, Badge…) and test/ (Palette, QuestionPanel, Timer…)
+  screens/     one file per route
+tests/         Vitest suites
+```
+
+## License
+
+MIT

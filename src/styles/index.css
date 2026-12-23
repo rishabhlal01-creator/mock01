@@ -1,0 +1,162 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import './tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Remove Tailwind's default scales so only our tokens can be used.
+ * A class like `bg-blue-500` or `rounded-3xl` simply won't exist.
+ */
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --animate-*: initial;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-surface-subtle: var(--c-surface-subtle);
+  --color-surface-sunken: var(--c-surface-sunken);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-text: var(--c-text);
+  --color-text-muted: var(--c-text-muted);
+  --color-text-subtle: var(--c-text-subtle);
+  --color-accent: var(--c-accent);
+  --color-accent-solid: var(--c-accent-solid);
+  --color-accent-solid-hover: var(--c-accent-solid-hover);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-subtle: var(--c-accent-subtle);
+  --color-focus: var(--c-focus);
+  --color-success: var(--c-success);
+  --color-success-subtle: var(--c-success-subtle);
+  --color-danger: var(--c-danger);
+  --color-danger-subtle: var(--c-danger-subtle);
+  --color-warning: var(--c-warning);
+  --color-warning-subtle: var(--c-warning-subtle);
+  --color-scrim: var(--c-scrim);
+
+  --text-xs: var(--t-xs);
+  --text-xs--line-height: var(--t-xs-lh);
+  --text-sm: var(--t-sm);
+  --text-sm--line-height: var(--t-sm-lh);
+  --text-base: var(--t-base);
+  --text-base--line-height: var(--t-base-lh);
+  --text-lg: var(--t-lg);
+  --text-lg--line-height: var(--t-lg-lh);
+  --text-xl: var(--t-xl);
+  --text-xl--line-height: var(--t-xl-lh);
+  --text-2xl: var(--t-2xl);
+  --text-2xl--line-height: var(--t-2xl-lh);
+  --text-3xl: var(--t-3xl);
+  --text-3xl--line-height: var(--t-3xl-lh);
+
+  --font-weight-normal: var(--w-regular);
+  --font-weight-medium: var(--w-medium);
+  --font-weight-semibold: var(--w-semibold);
+
+  --spacing: var(--space-unit);
+  --spacing-touch: var(--size-touch);
+
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-full: var(--r-full);
+
+  --shadow-e1: var(--e-1);
+  --shadow-e2: var(--e-2);
+  --shadow-e3: var(--e-3);
+
+  --ease-standard: var(--m-ease);
+
+  --animate-fade-in: fade-in var(--m-base) var(--m-ease);
+  --animate-scale-in: scale-in var(--m-base) var(--m-ease);
+  --animate-sheet-in: sheet-in var(--m-slow) var(--m-ease);
+  --animate-pop: pop var(--m-slow) var(--m-spring);
+  --animate-enter-next: enter-next var(--m-slow) var(--m-ease);
+  --animate-enter-prev: enter-prev var(--m-slow) var(--m-ease);
+  --animate-blink: blink 1s ease-in-out infinite;
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes enter-next {
+  from { opacity: 0; transform: translateX(var(--m-shift)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes enter-prev {
+  from { opacity: 0; transform: translateX(calc(var(--m-shift) * -1)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes blink {
+  50% { opacity: 0.25; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pulse {
+  50% { opacity: 0.5; }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-base text-text antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: var(--c-scrim);
+    animation: fade-in var(--m-base) var(--m-ease);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0ms !important;
+      transition-duration: 0ms !important;
+    }
+  }
+}
+
+@layer base {
+  /* Stop the page behind an open dialog or sheet from scrolling. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
