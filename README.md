@@ -20,8 +20,9 @@ Rank, percentile, time and guesses are optional.
 
 In IBPS CSA Mains, some questions carry 2 marks and some 1. Right and wrong answers then give only an estimate, and the app says so. Add your marks for the exact score. You can also enter marks and attempts, or only marks from a scorecard. The report then says what can't be known.
 
-Three ways to fill the form faster. Each only fills it in: you check the numbers before saving.
+Four ways to fill the form faster. Each only fills it in: you check the numbers before saving.
 
+- **Upload photo or PDF:** choose screenshots, photos or a PDF of your result. They are read in your browser and never uploaded. Clear screenshots work best; numbers that can't be read are left blank.
 - **Paste result page:** copy the text of any platform's result page (or the text in a screenshot) and paste it. The overall numbers are read. In IBPS CSA Mains, each section is read too when the page names it.
 - **Mark my answers:** paste your answers and the answer key, for the whole test or one section. Then tag the mistakes with topics if you like.
 - **Spreadsheet:** download a CSV template (counts by topic, or one row per question), fill it in, and choose the file.
@@ -63,6 +64,7 @@ Everything is in `src/engine/`, in plain TypeScript with tests.
 - **What if:** when more answers become right, wrong and skipped shrink in proportion.
 - **Route to target:** works down the biggest losses, and never asks for more than half of what you missed in one place.
 - **Study plan:** uses your 5 latest results. Each topic's loss is mixed with its section's average, so one lucky answer doesn't decide. Mistakes without a topic are shared among the section's other topics. Rules are at the top of `plan.ts`.
+- **Photos and PDFs:** [Tesseract.js](https://github.com/naptha/tesseract.js) reads pictures and [PDF.js](https://github.com/mozilla/pdf.js) reads PDFs, both Apache-2.0. `src/importers/layout.ts` then puts each label next to its nearest number and rebuilds tables. The reader's files (about 7 MB) are copied into `public/ocr` when you run or build the app, and a browser downloads them only on first use.
 - **Result page text:** looks for labels such as Correct, Incorrect and Skipped next to numbers, and checks they add up. If they don't, the form says so.
 
 If topics are missing, the report says so and asks for them. It never guesses a weak topic.
@@ -105,7 +107,7 @@ Calm glass in soft window light, in two looks that follow the device's light or 
 src/
   config/      exams, topics and tips, cut-offs, sample results
   engine/      scoring, insights, study plan, progress, backup, and turning the form into a result
-  importers/   result page text, answers and key, spreadsheets
+  importers/   photos and PDFs, result page text, answers and key, spreadsheets
   storage/     IndexedDB
   screens/     Home, Add (and edit), Report, Study plan, Progress
   components/  report/, form/, import/, charts/ and ui/

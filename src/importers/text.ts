@@ -80,7 +80,7 @@ function readCounts(text: string) {
 }
 
 type Part = Imported['sections'][string];
-const COLUMNS: [keyof Part | 'skipped' | 'attempted', RegExp][] = [
+export const COLUMNS: [keyof Part | 'skipped' | 'attempted', RegExp][] = [
   ['right', /^(no\.? of )?(correct|right)( answers?| questions?)?$/i],
   ['wrong', /^(no\.? of )?(in-?correct|wrong)( answers?| questions?)?$/i],
   ['skipped', /^(skipped|un-?attempted|not attempted|un-?answered|left)( questions?)?$/i],
@@ -127,14 +127,14 @@ function readSections(text: string, exam: ExamConfig): Record<string, Part> {
   if (Object.keys(found).length > 0) return found;
 
   const lines = text.split('\n');
-  const starts = lines.flatMap((l, i) => {
-    const section = sectionNamed(l, exam);
-    return section ? [{ i, section }] : [];
-  });
+  const named = lines.map((l) => sectionNamed(l, exam));
+  // Names one after another are a row of tabs, not headings: the numbers below could be anyone's.
+  const starts = named.flatMap((section, i) => (section && !named[i - 1] && !named[i + 1] ? [{ i, section }] : []));
   starts.forEach(({ i, section }, n) => {
     const block = lines.slice(i + 1, starts[n + 1]?.i).join('\n');
     const best = readCounts(block);
-    if (!best || section.id in found) return;
+    // More answers than the section has questions: these are the whole test's numbers.
+    if (!best || section.id in found || Math.max(best.total ?? 0, best.right + best.wrong) > 1.5 * section.questionCount) return;
     const marks = scoreIn(block, sectionMarks(section));
     found[section.id] = { total: best.total ?? section.questionCount, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: minutesIn(block) };
   });
@@ -155,6 +155,7 @@ export function readResultText(input: string, exam: ExamConfig): ImportResult {
     if (!best) return fail("Couldn't find your right and wrong answers in this text. Make sure it includes those words, or type the numbers in below");
     const total = best.total && best.total >= best.right + best.wrong ? best.total : questions;
     if (!best.agrees) notes.push("The numbers on this page don't confirm each other, so check right and wrong carefully");
+    if (exam.guided && best.total && best.total !== questions) notes.push(`This shows ${best.total} questions, but the whole test has ${questions}. If it is one section, enter it under that section instead`);
     if (!best.total) notes.push(`The number of questions was not found, so it is set to ${questions}`);
     const marks = oneMarking(exam) ? undefined : scoreIn(text, fullMarks(exam));
     sections = { [OVERALL]: { total, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: minutesIn(text) } };

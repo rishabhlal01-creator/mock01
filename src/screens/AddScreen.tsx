@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowRight, ClipboardPaste, FileSpreadsheet, ListChecks, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ClipboardPaste, FileSpreadsheet, ImageUp, ListChecks, TriangleAlert } from 'lucide-react';
 import { exams, findExam } from '../config/exams';
 import { changePattern, draftFrom, emptyDraft, readDraft, today, type Draft, type SectionDraft } from '../engine/draft';
 import { minutesAllowed, oneMarking, overall, scoreDoubt, sectionMarks, fullMarks, withPattern } from '../engine/score';
@@ -12,7 +12,7 @@ import { formatScore } from '../lib/format';
 import { isPersistent, saveResult } from '../storage/db';
 import { Field, NumberField, SelectField } from '../components/form/Fields';
 import { TopicsEditor } from '../components/form/TopicsEditor';
-import { AnswersImport, SheetImport, TextImport, type Source } from '../components/import/Importers';
+import { AnswersImport, CAN_READ_PHOTOS, PhotoImport, SheetImport, TextImport, type Source } from '../components/import/Importers';
 import { fillDraft, type Imported } from '../importers/types';
 import { Block } from '../components/report/Block';
 import { AppShell, PageHeader } from '../components/ui/AppShell';
@@ -217,9 +217,10 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
           </Block>
 
           <Block title="Fill in faster (optional)" note="Bring in your numbers, then check them below before saving.">
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {(
                 [
+                  ...(CAN_READ_PHOTOS ? ([['photo', 'Upload photo or PDF', ImageUp]] as const) : []),
                   ['text', 'Paste result page', ClipboardPaste],
                   ['answers', 'Mark my answers', ListChecks],
                   ['sheet', 'From a spreadsheet', FileSpreadsheet],
@@ -236,7 +237,7 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
             {filled && (
               <div role="status" className="flex flex-col gap-1 rounded-md bg-accent-subtle p-4 text-sm">
                 <p className="font-medium">
-                  Filled from {filled.source === 'text' ? 'your result page' : filled.source === 'answers' ? 'your answers' : 'your spreadsheet'}. Check the numbers before you save.
+                  Filled from {filled.source === 'photo' ? 'your photo or PDF' : filled.source === 'text' ? 'your result page' : filled.source === 'answers' ? 'your answers' : 'your spreadsheet'}. Check the numbers before you save.
                 </p>
                 {filled.notes.map((n) => (
                   <p key={n}>{n}.</p>
@@ -328,6 +329,7 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
           </Block>
         </div>
 
+      {importing === 'photo' && <PhotoImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
       {importing === 'text' && <TextImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
       {importing === 'answers' && <AnswersImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
       {importing === 'sheet' && <SheetImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
