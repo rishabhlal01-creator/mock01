@@ -89,3 +89,102 @@ export function movers(results: Result[], exam: ExamConfig): { up: Mover[]; down
     down: all.filter((x) => change(x) <= -CLEAR).sort((a, b) => change(a) - change(b)),
   };
 }
+
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+
+export interface Comparison {
+  columns: string[];
+  /** Newest first. `values` follow `columns`; null where a test doesn't tell. `score` is missing for marks-only results. */
+  rows: { result: Result; values: (number | null)[]; score: Score | null }[];
+  average: (number | null)[];
+}
+
+/** Score, accuracy, attempts and every section of each test, as shares of 1. */
+export function compare(results: Result[], exam: ExamConfig): Comparison {
+  const rows = [...results].sort((a, b) => byDate(b, a)).map((result) => {
+    const e = withPattern(exam, result.pattern);
+    const all = overall(result, exam);
+    const bare = marksOnly(result);
+    const section = (id: string) => {
+      const s = result.sections.find((x) => x.sectionId === id);
+      if (!s) return null;
+      const { score, max } = scoreOf(s, markingOf(id, e));
+      return score / max;
+    };
+    return { result, score: bare ? null : all, values: [all.score / all.max, bare ? null : all.accuracy, bare ? null : all.attemptRate, ...exam.sections.map((s) => section(s.id))] };
+  });
+  const columns = ['Score', 'Accuracy', 'Attempted', ...exam.sections.map((s) => s.shortName)];
+  return {
+    columns,
+    rows,
+    average: columns.map((_, i) => {
+      const known = rows.flatMap((r) => r.values[i] ?? []);
+      return known.length ? mean(known) : null;
+    }),
+  };
+}
+
+const MOVED = 0.03; // three points of a hundred; less is noise
+const SWING = 0.15;
+
+/** What several tests say together. Each sentence needs enough tests behind it, or it is left out. */
+export function insights(results: Result[], exam: ExamConfig): { title: string; detail: string }[] {
+  const { rows, average } = compare(results, exam);
+  if (rows.length < 2) return [];
+  const pct = (n: number) => `${Math.round(n * 100)}%`.replace('-', '−');
+  const tests = (n: number) => (n === 1 ? 'test' : `${n} tests`);
+  const out: { title: string; detail: string }[] = [];
+  const score = rows.map((r) => r.values[0]!);
+
+  // Newer half against older half; with two or three tests, the latest against the rest.
+  const newer = rows.length >= 4 ? Math.floor(rows.length / 2) : 1;
+  const [now, before] = [mean(score.slice(0, newer)), mean(score.slice(newer))];
+  const change = now - before;
+  out.push({
+    title: change >= MOVED ? 'Your score is going up' : change <= -MOVED ? 'Your score is going down' : 'Your score is holding steady',
+    detail: `Your latest ${tests(newer)} ${newer === 1 ? 'was' : 'averaged'} ${pct(now)}, against ${pct(before)} in the ${tests(rows.length - newer)} before.`,
+  });
+
+  const [high, low] = [Math.max(...score), Math.min(...score)];
+  const at = (n: number) => rows[score.indexOf(n)].result.name;
+  if (high - low >= SWING) out.push({ title: 'Your results swing a lot', detail: `From ${pct(low)} in ${at(low)} to ${pct(high)} in ${at(high)}. Open both and see what you did differently: attempts, order or time.` });
+
+  const sections = exam.sections.flatMap((s, i) => {
+    const values = rows.map((r) => r.values[3 + i]);
+    const known = values.flatMap((v) => v ?? []);
+    if (known.length < 2) return [];
+    return [{ name: s.shortName, average: average[3 + i]!, change: known[0] - known.at(-1)! }];
+  });
+  if (sections.length > 1) {
+    const by = [...sections].sort((a, b) => b.average - a.average);
+    const last = by.at(-1)!;
+    if (by[0].average - last.average >= MOVED) out.push({ title: `${last.name} holds you back`, detail: `It averages ${pct(last.average)} of its marks. ${by[0].name}, your strongest, averages ${pct(by[0].average)}.` });
+    const moved = [...sections].sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+    if (Math.abs(moved.change) >= 2 * MOVED) out.push({ title: `${moved.name} changed the most`, detail: `${moved.change > 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(moved.change) * 100)} points from your first test to your latest.` });
+  }
+
+  const counted = rows.filter((r) => r.score).sort((a, b) => b.score!.attemptRate - a.score!.attemptRate);
+  if (counted.length >= 4) {
+    const half = Math.floor(counted.length / 2);
+    const [more, fewer] = [counted.slice(0, half), counted.slice(-half)].map((list) => ({ score: mean(list.map((r) => r.values[0]!)), attempted: mean(list.map((r) => r.values[2]!)) }));
+    if (more.attempted - fewer.attempted >= MOVED && Math.abs(more.score - fewer.score) >= MOVED) {
+      const better = more.score > fewer.score;
+      out.push({
+        title: better ? 'You score more when you attempt more' : 'You score more when you attempt fewer',
+        detail: `Attempting about ${pct(more.attempted)} gave you ${pct(more.score)} on average; about ${pct(fewer.attempted)} gave ${pct(fewer.score)}. ${better ? 'Keep pushing attempts while accuracy holds.' : 'Leave the ones you are unsure of.'}`,
+      });
+    }
+  }
+
+  // Topics that keep costing marks, among tests where that section's topics were entered.
+  const repeat = exam.sections
+    .flatMap((s) => {
+      const parts = rows.flatMap((r) => r.result.sections.filter((x) => x.sectionId === s.id && x.topics.length > 0));
+      return s.topics.map((t) => ({ name: t.name, of: parts.length, missed: parts.filter((p) => p.topics.some((x) => x.topicId === t.id && x.wrong + x.skipped > 0)).length, perPaper: t.perPaper }));
+    })
+    .filter((t) => t.missed >= 2 && t.missed >= t.of / 2)
+    .sort((a, b) => b.missed - a.missed || b.perPaper - a.perPaper)
+    .slice(0, 3);
+  if (repeat.length > 0) out.push({ title: 'The same topics keep costing you', detail: `${repeat.map((t) => `${t.name} (${t.missed} of ${t.of} tests)`).join(', ')}. One slip is chance; this is a habit worth fixing first.` });
+  return out;
+}

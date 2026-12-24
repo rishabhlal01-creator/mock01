@@ -72,8 +72,63 @@ export function TextImport({ exam, onClose, onDone }: Props) {
 /** The one-file preview can't carry the text reader. */
 export const CAN_READ_PHOTOS = !import.meta.env.VITE_HASH_ROUTER;
 
-export function PhotoImport({ exam, onClose, onDone }: Props) {
+/** What was read from one file. */
+export interface ReadFile {
+  file: File;
+  text: string;
+  unsure: string[];
+}
+
+/** Chooses photos and PDFs, reads them on this device and shows how far it is. */
+export function PhotoPicker({ label, exam, onRead }: { label: string; exam: ExamConfig; onRead: (files: ReadFile[]) => string | undefined }) {
   const [step, setStep] = useState<{ name: string; share: number }>();
+  const [error, setError] = useState<string>();
+  const read = async (files: File[]) => {
+    setError(undefined);
+    try {
+      if (!CAN_READ_PHOTOS) return;
+      const { readPhotos } = await import('../../importers/photo');
+      const pages = await readPhotos(files, (name, share) => setStep({ name, share }));
+      setError(onRead(files.map((file, i) => ({ file, text: pages[i].map((p) => pageText(p.words, exam)).join('\n'), unsure: pages[i].flatMap((p) => p.unsure) }))));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'This could not be read. Try a screenshot');
+    } finally {
+      setStep(undefined);
+    }
+  };
+  return (
+    <>
+      <input
+        type="file"
+        multiple
+        accept="image/*,application/pdf"
+        aria-label={label}
+        disabled={step !== undefined}
+        className="min-h-touch max-w-full text-sm file:mr-3 file:min-h-touch file:cursor-pointer file:rounded-full file:border-0 file:bg-secondary file:px-5 file:text-text"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          if (files.length > 0) void read(files);
+        }}
+      />
+      {step && (
+        <div role="status" className="flex flex-col gap-2 text-sm">
+          {step.name}…
+          <Meter value={step.share} label={step.name} className="h-3" />
+          <p className="text-xs text-text-subtle">The first time takes longer, because the text reader (about 7 MB) is downloaded once.</p>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
+          {error}.
+        </p>
+      )}
+    </>
+  );
+}
+
+const NO_TEXT = 'No text was found. Try a sharper picture, or a screenshot instead of a photo';
+
+export function PhotoImport({ exam, onClose, onDone }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   const [unsure, setUnsure] = useState<string[]>([]);
@@ -81,28 +136,7 @@ export function PhotoImport({ exam, onClose, onDone }: Props) {
   const finish = (from: string, doubts: string[]) => {
     const r = readResultText(from, exam);
     if (!r.ok) return setError(r.error);
-    const notes = ['A photo can be misread. Compare every number with your result'];
-    if (doubts.length > 0) notes.push(`Hard to read: ${doubts.slice(0, 6).join(', ')}`);
-    onDone({ ...r.data, notes: [...notes, ...r.data.notes] }, 'photo');
-  };
-  const read = async (files: File[]) => {
-    setError(undefined);
-    setText('');
-    try {
-      if (!CAN_READ_PHOTOS) return;
-      const { readPhotos } = await import('../../importers/photo');
-      const pages = await readPhotos(files, (name, share) => setStep({ name, share }));
-      const found = pages.map((p) => pageText(p.words, exam)).join('\n');
-      const doubts = pages.flatMap((p) => p.unsure);
-      setText(found);
-      setUnsure(doubts);
-      if (found.trim()) finish(found, doubts);
-      else setError('No text was found. Try a sharper picture, or a screenshot instead of a photo');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'This could not be read. Try a screenshot');
-    } finally {
-      setStep(undefined);
-    }
+    onDone({ ...r.data, notes: ['A photo can be misread. Compare every number with your result', ...(doubts.length ? [`Hard to read: ${doubts.slice(0, 6).join(', ')}`] : []), ...r.data.notes] }, 'photo');
   };
 
   return (
@@ -126,30 +160,18 @@ export function PhotoImport({ exam, onClose, onDone }: Props) {
         <p className="text-sm text-text-muted">
           A screenshot works best. If your result is spread over several screens, choose them all together. They are read on this device and never uploaded anywhere.
         </p>
-        <input
-          type="file"
-          multiple
-          accept="image/*,application/pdf"
-          aria-label="Photos or PDF of your result"
-          disabled={step !== undefined}
-          className="min-h-touch text-sm file:mr-3 file:min-h-touch file:cursor-pointer file:rounded-full file:border-0 file:bg-secondary file:px-5 file:text-text"
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])];
-            if (files.length > 0) void read(files);
+        <PhotoPicker
+          label="Photos or PDF of your result"
+          exam={exam}
+          onRead={(files) => {
+            const all = files.map((f) => f.text).join('\n');
+            const doubts = files.flatMap((f) => f.unsure);
+            setText(all.trim());
+            setUnsure(doubts);
+            if (!all.trim()) return NO_TEXT;
+            finish(all, doubts);
           }}
         />
-        {step && (
-          <div role="status" className="flex flex-col gap-2 text-sm">
-            {step.name}…
-            <Meter value={step.share} label={step.name} className="h-3" />
-            <p className="text-xs text-text-subtle">The first time takes longer, because the text reader (about 7 MB) is downloaded once.</p>
-          </div>
-        )}
-        {error && !text && (
-          <p role="alert" className="rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
-            {error}.
-          </p>
-        )}
         {error && text && <TextArea label="This is what could be read. Correct it here, or type the numbers in the form" rows={8} value={text} error={error} onChange={(v) => (setText(v), setError(undefined))} />}
       </div>
     </Modal>

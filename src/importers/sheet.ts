@@ -1,3 +1,4 @@
+import { dateIn } from '../engine/dates';
 import { oneMarking } from '../engine/score';
 import type { ExamConfig, SectionConfig } from '../engine/types';
 import { fail, type Imported, type ImportResult } from './types';
@@ -70,7 +71,7 @@ function findTopicId(name: string, section: SectionConfig): string | undefined {
 
 /** Reads a filled-in template: one row per topic, or one row per question. */
 export function readSheet(input: string, exam: ExamConfig): ImportResult {
-  if (input.startsWith('PK')) return fail('This is an Excel file. In Excel or Google Sheets, save it as CSV and choose that file');
+  if (input.startsWith('PK')) return fail(EXCEL);
   const rows = readCells(input);
   if (rows.length < 2) return fail('This has no rows to read. Fill in the template first');
   const at = Object.fromEntries(Object.entries(HEADERS).map(([k, names]) => [k, rows[0].findIndex((h) => names.includes(plain(h)))]));
@@ -135,6 +136,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
 }
 
 export const WHOLE = 'Whole section';
+const EXCEL = 'This is an Excel file. In Excel or Google Sheets, save it as CSV and choose that file';
 
 /** Blank templates, as rows. */
 export function template(kind: 'topics' | 'questions', exam: ExamConfig): string[][] {
@@ -149,6 +151,34 @@ export function template(kind: 'topics' | 'questions', exam: ExamConfig): string
     ['Question', 'Section', 'Topic', 'Your answer', 'Correct answer'],
     ...exam.sections.flatMap((s) => Array.from({ length: s.questionCount }, () => [String(++n), s.name, '', '', ''])),
   ];
+}
+
+/** Headings of a template with one row for each mock. */
+export function mocksTemplate(exam: ExamConfig): string[][] {
+  const marks = !oneMarking(exam);
+  return [['Name', 'Platform', 'Date', ...exam.sections.flatMap((s) => [`${s.shortName} right`, `${s.shortName} wrong`, ...(marks ? [`${s.shortName} marks`] : []), `${s.shortName} minutes`])]];
+}
+
+/** Reads that template: each row becomes a filled form, for the student to check. */
+export function readMocks(input: string, exam: ExamConfig): { ok: true; list: { name: string; platform: string; date?: string; data: Imported }[] } | { ok: false; error: string } {
+  if (input.startsWith('PK')) return { ok: false, error: EXCEL };
+  const [head, ...rows] = readCells(input);
+  if (!head || rows.length === 0) return { ok: false, error: 'This has no rows to read. Fill in the template first' };
+  const at = (name: string) => head.findIndex((h) => plain(h) === plain(name));
+  const list = [];
+  for (const [i, row] of rows.entries()) {
+    const get = (name: string) => (at(name) >= 0 ? (row[at(name)] ?? '') : '');
+    const sections: Imported['sections'] = {};
+    for (const s of exam.sections) {
+      const [right, wrong, marks, minutes] = ['right', 'wrong', 'marks', 'minutes'].map((k) => get(`${s.shortName} ${k}`));
+      if (right === '' && wrong === '') continue;
+      const n = [right || '0', wrong || '0', marks || '0', minutes || '0'].map(Number);
+      if (n.some(Number.isNaN)) return { ok: false, error: `Row ${i + 2}: ${s.shortName} has something that isn't a number` };
+      sections[s.id] = { total: s.questionCount, right: n[0], wrong: n[1], ...(marks !== '' && { marks: n[2] }), ...(n[3] > 0 && { minutes: n[3] }) };
+    }
+    if (Object.keys(sections).length > 0) list.push({ name: get('Name'), platform: get('Platform'), date: dateIn(get('Date')), data: { sections, notes: [] } });
+  }
+  return list.length > 0 ? { ok: true, list } : { ok: false, error: `No numbers were found. The first row must have the template's headings, such as "${exam.sections[0].shortName} right"` };
 }
 
 export function toCsv(rows: string[][]): string {

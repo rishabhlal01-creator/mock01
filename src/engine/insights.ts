@@ -367,6 +367,8 @@ export interface TrendPoint {
   percent: number;
   /** Null when only the marks are known. */
   accuracy: number | null;
+  /** Share of questions attempted; null in the same case. */
+  attempted: number | null;
 }
 
 /** One point per result, oldest first. Percentages keep tests of different lengths comparable. */
@@ -384,6 +386,7 @@ export function trend(results: Result[], exam: ExamConfig): TrendPoint[] {
         max: s.max,
         percent: s.max ? s.score / s.max : 0,
         accuracy: marksOnly(r) ? null : s.accuracy,
+        attempted: marksOnly(r) ? null : s.attemptRate,
       };
     });
 }

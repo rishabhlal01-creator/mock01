@@ -3,6 +3,7 @@ import { BrowserRouter, HashRouter, Link, Route, Routes, useLocation } from 'rea
 import { AboutScreen } from './screens/AboutScreen';
 import { AddScreen } from './screens/AddScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { ManyScreen } from './screens/ManyScreen';
 import { PlanScreen } from './screens/PlanScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { ReportScreen } from './screens/ReportScreen';
@@ -37,6 +38,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomeScreen />} />
           <Route path="/add" element={<AddScreen />} />
+          <Route path="/add-many" element={<ManyScreen />} />
           <Route path="/edit/:id" element={<AddScreen />} />
           <Route path="/report/:id" element={<ReportScreen />} />
           <Route path="/plan" element={<PlanScreen />} />

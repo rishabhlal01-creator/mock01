@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Download, TrendingDown, TrendingUp, Upload } from 'lucide-react';
+import { Download, Layers, TrendingDown, TrendingUp, Upload } from 'lucide-react';
 import { exams } from '../config/exams';
 import { makeBackup, readBackup } from '../engine/backup';
 import { topicAreas, trend } from '../engine/insights';
@@ -14,17 +14,26 @@ import { formatChange, formatPercent } from '../lib/format';
 import { savePlan, saveResult, saveTarget } from '../storage/db';
 import { Sparkline } from '../components/charts/Sparkline';
 import { Block } from '../components/report/Block';
+import { Compare, Insights } from '../components/report/Compare';
 import { TopicLosses } from '../components/report/Topics';
 import { AppShell, PageHeader } from '../components/ui/AppShell';
 import { Button, buttonClass } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { Segmented } from '../components/ui/Segmented';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Stat } from '../components/ui/Stat';
 import { EmptyState, ErrorState } from '../components/ui/State';
 
 const TrendChart = lazy(() => import('../components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 
+const SHOW = {
+  percent: { title: 'Score', note: 'As a share of full marks, so tests of different lengths compare fairly. The dashed line is your target.' },
+  accuracy: { title: 'Accuracy', note: 'How many of the questions you attempted were right.' },
+  attempted: { title: 'Attempts', note: 'How many of the questions you attempted at all.' },
+};
+
 export function ProgressScreen() {
+  const [show, setShow] = useState<keyof typeof SHOW>('percent');
   const exam = useExam();
   const { state, reload } = useResults();
   if (state.status === 'loading') {
@@ -52,7 +61,7 @@ export function ProgressScreen() {
 
   return (
     <AppShell examSwitch>
-      <PageHeader kicker="Your progress in" title={exam.name} description={results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : undefined} />
+      <PageHeader kicker="Your progress in" title={exam.name} description={results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : undefined} actions={<Link to="/add-many" className={buttonClass('secondary')}><Layers size={16} strokeWidth={1.75} aria-hidden />Add several mocks</Link>} />
       <div className="flex flex-col gap-6">
         {results.length === 0 ? (
           <Card>
@@ -77,13 +86,16 @@ export function ProgressScreen() {
                 {counted.length > 0 && <Stat label="Average accuracy" value={formatPercent(counted.reduce((n, a) => n + a, 0) / counted.length)} />}
               </dl>
             </Card>
+            <Insights results={results} exam={exam} />
             {points.length > 1 && (
-              <Block title="Score over time" note="As a share of full marks, so tests of different lengths compare fairly. The dashed line is your target.">
+              <Block title={`${SHOW[show].title} over time`} note={SHOW[show].note}>
+                <Segmented label="Show in the graph" value={show} onChange={setShow} options={(['percent', 'accuracy', 'attempted'] as const).map((value) => ({ value, label: SHOW[value].title }))} />
                 <Suspense fallback={<Skeleton className="h-60" />}>
-                  <TrendChart points={points} target={target && target / max} />
+                  <TrendChart points={points} target={target && target / max} show={show} />
                 </Suspense>
               </Block>
             )}
+            {points.length > 1 && <Compare results={results} exam={exam} />}
             {lines.length > 0 && (
               <Block title="Each section over time" note="Score as a share of the section's marks. The top line is full marks, the lower one zero.">
                 <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">

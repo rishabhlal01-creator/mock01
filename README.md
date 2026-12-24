@@ -31,7 +31,8 @@ Four ways to fill the form faster. Each only fills it in: you check the numbers 
 
 - **Report** for each result: diagnosis, where marks went, gap to target, sections, marks per minute, topics, what-if sliders, guessing.
 - **Study plan:** set your exam date and hours. Topics come in order of marks at stake (how often asked × what you lose), a few a week, each with four steps to tick: learn, practise, timed set, revise. The last weeks are for revision and full mocks. Update it after new results; ticks are kept.
-- **Progress:** score over time, each section over time, topics that moved, marks lost by topic across tests, and platforms compared.
+- **Several mocks at once:** type them, choose one photo or PDF for each, or fill a spreadsheet with a row for each. Progress then shows what they say together (rising or falling, weakest section, attempts against score, topics missed again and again) and puts them side by side.
+- **Progress:** score, accuracy and attempts over time, each section over time, topics that moved, marks lost by topic across tests, and platforms compared.
 - **IBPS CSA Mains only:** official 2025 cut-offs by state and category, a check on each section, good attempts in recent papers, time advice, what to attempt first, a plan for each day, and an "About this exam" page with sources.
 - **Backup and restore:** a file with everything, for a new phone or browser.
 
@@ -64,6 +65,7 @@ Everything is in `src/engine/`, in plain TypeScript with tests.
 - **What if:** when more answers become right, wrong and skipped shrink in proportion.
 - **Route to target:** works down the biggest losses, and never asks for more than half of what you missed in one place.
 - **Study plan:** uses your 5 latest results. Each topic's loss is mixed with its section's average, so one lucky answer doesn't decide. Mistakes without a topic are shared among the section's other topics. Rules are at the top of `plan.ts`.
+- **Insights across mocks:** a sentence appears only with enough behind it: a change of 3 points, a swing of 15, four mocks for attempts against score, or a topic missed in at least two mocks and half of them. The limits are in `progress.ts`.
 - **Photos and PDFs:** [Tesseract.js](https://github.com/naptha/tesseract.js) reads pictures and [PDF.js](https://github.com/mozilla/pdf.js) reads PDFs, both Apache-2.0. `src/importers/layout.ts` then puts each label next to its nearest number and rebuilds tables. The reader's files (about 7 MB) are copied into `public/ocr` when you run or build the app, and a browser downloads them only on first use.
 - **Result page text:** looks for labels such as Correct, Incorrect and Skipped next to numbers, and checks they add up. If they don't, the form says so.
 
@@ -109,7 +111,7 @@ src/
   engine/      scoring, insights, study plan, progress, backup, and turning the form into a result
   importers/   photos and PDFs, result page text, answers and key, spreadsheets
   storage/     IndexedDB
-  screens/     Home, Add (and edit), Report, Study plan, Progress
+  screens/     Home, Add (and edit), Add several, Report, Study plan, Progress, About
   components/  report/, form/, import/, charts/ and ui/
   hooks/       saved results, theme, install prompt
 tests/         Vitest suites

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowRight, ClipboardPaste, FileSpreadsheet, ImageUp, ListChecks, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ClipboardPaste, FileSpreadsheet, ImageUp, Layers, ListChecks, TriangleAlert } from 'lucide-react';
 import { exams, findExam } from '../config/exams';
 import { changePattern, draftFrom, emptyDraft, readDraft, today, type Draft, type SectionDraft } from '../engine/draft';
 import { minutesAllowed, oneMarking, overall, scoreDoubt, sectionMarks, fullMarks, withPattern } from '../engine/score';
@@ -150,7 +150,7 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
 
   return (
     <AppShell width="narrow" dock={false} examSwitch={!existing}>
-      <PageHeader kicker={existing ? 'Edit your' : 'Add your'} title={`${exam.name} result`} description="From any mock platform, or the real exam. It takes about a minute." />
+      <PageHeader kicker={existing ? 'Edit your' : 'Add your'} title={`${exam.name} result`} description="From any mock platform, or the real exam. It takes about a minute." actions={!existing && <Link to="/add-many" className={buttonClass('secondary')}><Layers size={16} strokeWidth={1.75} aria-hidden />Add several mocks</Link>} />
 
       <form
         noValidate

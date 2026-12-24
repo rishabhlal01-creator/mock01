@@ -6,11 +6,11 @@ import { formatPercent, formatScore, formatShortDay } from '../../lib/format';
  * Score across tests as one line over a light fill. Colours come from the design tokens,
  * so the chart follows light and dark themes. `target` is a share of full marks (0–1).
  */
-export function TrendChart({ points, target }: { points: TrendPoint[]; target?: number | null }) {
-  const low = Math.min(0, ...points.map((p) => p.percent));
+export function TrendChart({ points, target, show = 'percent' }: { points: TrendPoint[]; target?: number | null; show?: 'percent' | 'accuracy' | 'attempted' }) {
+  const low = Math.min(0, ...points.map((p) => p[show] ?? 0));
   return (
     <div className="flex flex-col gap-4">
-      <div className="h-60 w-full" role="img" aria-label={`Score trend over ${points.length} tests. Details in the table below.`}>
+      <div className="h-60 w-full" role="img" aria-label={`${show === 'percent' ? 'Score' : show === 'accuracy' ? 'Accuracy' : 'Attempts'} trend over ${points.length} tests. Details in the table below.`}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--c-border)" strokeWidth={1} />
@@ -33,7 +33,7 @@ export function TrendChart({ points, target }: { points: TrendPoint[]; target?: 
               width={44}
               tick={{ fill: 'var(--c-text-subtle)', fontSize: 12 }}
             />
-            {target != null && (
+            {target != null && show === 'percent' && (
               <ReferenceLine
                 y={target}
                 stroke="var(--c-text-muted)"
@@ -56,6 +56,7 @@ export function TrendChart({ points, target }: { points: TrendPoint[]; target?: 
                       Score {formatScore(p.score)} / {p.max} ({formatPercent(p.percent)})
                     </p>
                     {p.accuracy !== null && <p className="text-text-muted">Accuracy {formatPercent(p.accuracy)}</p>}
+                    {p.attempted !== null && <p className="text-text-muted">Attempted {formatPercent(p.attempted)}</p>}
                   </div>
                 );
               }}
@@ -64,7 +65,7 @@ export function TrendChart({ points, target }: { points: TrendPoint[]; target?: 
               fill="var(--c-accent-solid)"
               fillOpacity={0.1}
               type="linear"
-              dataKey="percent"
+              dataKey={show}
               stroke="var(--c-accent-solid)"
               strokeWidth={2}
               strokeLinecap="round"

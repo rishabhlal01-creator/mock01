@@ -62,13 +62,13 @@ async function openPdf(file: File): Promise<(Page | Canvas)[]> {
   return pages;
 }
 
-/** Reads photos, screenshots and PDFs. Everything runs in this browser; no file leaves it. */
-export async function readPhotos(files: File[], progress: Progress): Promise<Page[]> {
+/** Reads photos, screenshots and PDFs, giving the pages of each file. Everything runs in this browser; no file leaves it. */
+export async function readPhotos(files: File[], progress: Progress): Promise<Page[][]> {
   progress('Opening', 0);
-  const parts: (Page | Canvas)[] = [];
-  for (const file of files) parts.push(...(file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await openPdf(file) : [await pictureOf(file)]));
-  const pictures = parts.filter((p) => p instanceof HTMLCanvasElement).length;
-  if (pictures === 0) return parts as Page[];
+  const parts: (Page | Canvas)[][] = [];
+  for (const file of files) parts.push(file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await openPdf(file) : [await pictureOf(file)]);
+  const pictures = parts.flat().filter((p) => p instanceof HTMLCanvasElement).length;
+  if (pictures === 0) return parts as Page[][];
 
   let done = 0;
   const ocr = `${import.meta.env.BASE_URL}ocr`;
@@ -85,18 +85,19 @@ export async function readPhotos(files: File[], progress: Progress): Promise<Pag
     throw new Error("The text reader couldn't be loaded. The first time needs internet. Check your connection and try again");
   });
   try {
-    const pages: Page[] = [];
-    for (const part of parts) {
-      if (!(part instanceof HTMLCanvasElement)) {
-        pages.push(part);
-        continue;
-      }
+    const read = async (part: Page | Canvas): Promise<Page> => {
+      if (!(part instanceof HTMLCanvasElement)) return part;
       const { data } = await reader.recognize(part, { rotateAuto: true }, { blocks: true });
       done++;
       const found = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
-      pages.push({ words: found.map((w) => ({ text: w.text, ...w.bbox })), unsure: found.filter((w) => /\d/.test(w.text) && w.confidence < UNSURE).map((w) => w.text) });
+      return { words: found.map((w) => ({ text: w.text, ...w.bbox })), unsure: found.filter((w) => /\d/.test(w.text) && w.confidence < UNSURE).map((w) => w.text) };
+    };
+    const out: Page[][] = [];
+    for (const pages of parts) {
+      out.push([]);
+      for (const part of pages) out.at(-1)!.push(await read(part));
     }
-    return pages;
+    return out;
   } finally {
     await reader.terminate();
   }

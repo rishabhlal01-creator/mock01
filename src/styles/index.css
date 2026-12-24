@@ -150,6 +150,11 @@
 }
 
 /* Frosted glass for layers that content scrolls under. */
+/* The look of a card, but nothing shows through: for table columns that stay put while the rest scrolls under them. */
+@utility surface-opaque {
+  background: linear-gradient(var(--c-surface), var(--c-surface)), var(--c-canvas);
+}
+
 @utility glass-float {
   background-color: var(--c-overlay);
   backdrop-filter: blur(var(--blur-glass)) saturate(1.3);
