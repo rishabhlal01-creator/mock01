@@ -1,3 +1,4 @@
+import { oneMarking } from '../engine/score';
 import type { ExamConfig, SectionConfig } from '../engine/types';
 import { fail, type Imported, type ImportResult } from './types';
 
@@ -39,6 +40,7 @@ const HEADERS: Record<string, string[]> = {
   right: ['right', 'correct'],
   wrong: ['wrong', 'incorrect', 'in correct'],
   skipped: ['skipped', 'unattempted', 'not attempted', 'left', 'unanswered'],
+  marks: ['marks', 'score', 'marks scored'],
   minutes: ['minutes', 'time', 'time taken', 'minutes used'],
   yours: ['your answer', 'my answer', 'response', 'chosen option', 'chosen answer', 'your answers'],
   key: ['correct answer', 'right answer', 'answer key', 'key', 'correct option'],
@@ -72,7 +74,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
     return fail('The first row must be the headings from the template: Section, Topic, Right, Wrong, Skipped');
   }
 
-  const sections: Record<string, { right: number; wrong: number; skipped: number; minutes?: number; whole: boolean }> = {};
+  const sections: Record<string, { right: number; wrong: number; skipped: number; marks?: number; minutes?: number; whole: boolean }> = {};
   const topics: NonNullable<Imported['topics']> = {};
   const unknown = new Set<string>();
   for (const [i, r] of rows.slice(1).entries()) {
@@ -100,6 +102,8 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
       Object.assign(s, c, { whole: true });
       const minutes = Number(get('minutes'));
       if (minutes > 0) s.minutes = Math.round(minutes);
+      const marks = Number(get('marks'));
+      if (get('marks') !== '' && !Number.isNaN(marks) && !oneMarking(exam)) s.marks = marks;
       continue;
     }
     if (!s.whole) for (const k of ['right', 'wrong', 'skipped'] as const) s[k] += c[k];
@@ -120,7 +124,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
     const config = exam.sections.find((x) => x.id === id)!;
     const total = s.right + s.wrong + s.skipped;
     if (total !== config.questionCount) notes.push(`${config.name} adds up to ${total} questions, not ${config.questionCount}`);
-    out[id] = { total, right: s.right, wrong: s.wrong, ...(s.minutes ? { minutes: s.minutes } : {}) };
+    out[id] = { total, right: s.right, wrong: s.wrong, ...(s.marks !== undefined ? { marks: s.marks } : {}), ...(s.minutes ? { minutes: s.minutes } : {}) };
   }
   return { ok: true, data: { sections: out, topics, notes } };
 }
@@ -130,10 +134,10 @@ export const WHOLE = 'Whole section';
 /** Blank templates, as rows. */
 export function template(kind: 'topics' | 'questions', exam: ExamConfig): string[][] {
   if (kind === 'topics') {
-    return [
-      ['Section', 'Topic', 'Right', 'Wrong', 'Skipped', 'Minutes'],
-      ...exam.sections.flatMap((s) => [[s.name, WHOLE, '', '', '', ''], ...s.topics.map((t) => [s.name, t.name, '', '', '', ''])]),
-    ];
+    // The score is needed only where right and wrong can't tell it.
+    const columns = ['Section', 'Topic', 'Right', 'Wrong', 'Skipped', 'Minutes', ...(oneMarking(exam) ? [] : ['Marks'])];
+    const row = (section: string, topic: string) => columns.map((_, i) => [section, topic][i] ?? '');
+    return [columns, ...exam.sections.flatMap((s) => [row(s.name, WHOLE), ...s.topics.map((t) => row(s.name, t.name))])];
   }
   let n = 0;
   return [

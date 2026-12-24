@@ -1,4 +1,5 @@
-import { OVERALL } from '../engine/types';
+import { fullMarks, minutesAllowed, oneMarking, sectionMarks } from '../engine/score';
+import { OVERALL, type ExamConfig } from '../engine/types';
 import { fail, type ImportResult } from './types';
 
 /**
@@ -45,7 +46,18 @@ function minutesIn(text: string): number | undefined {
   return total > 0 ? Math.round(total) : undefined;
 }
 
-export function readResultText(input: string): ImportResult {
+/** The score out of a known maximum, such as "Your Score 84.25 / 200". A different maximum means it's some other number. */
+function scoreIn(text: string, max: number): number | undefined {
+  for (const m of text.matchAll(/(?<![a-z])(?:score|marks)(?: obtained| scored)?[\s:()=\-–|]{0,8}([-−]?\d{1,3}(?:\.\d+)?)\s*(?:\/|out of|of)\s*(\d{1,3})(?![\d.])/gi)) {
+    if (Number(m[2]) === max) return Number(m[1].replace('−', '-'));
+  }
+  return undefined;
+}
+
+/** Reads one part of the test: a section, or OVERALL for the whole of it. */
+export function readResultText(input: string, exam: ExamConfig, sectionId: string = OVERALL): ImportResult {
+  const section = exam.sections.find((s) => s.id === sectionId);
+  const questions = section?.questionCount ?? exam.sections.reduce((n, s) => n + s.questionCount, 0);
   const text = input.replace(/ /g, ' ').slice(0, 20_000);
   if (!text.trim()) return fail('Paste the text of your result page first');
 
@@ -71,10 +83,11 @@ export function readResultText(input: string): ImportResult {
   const best = options.find((x) => x.agrees) ?? options[0];
   if (!best) return fail("Couldn't find your right and wrong answers in this text. Make sure it includes those words, or type the numbers in below");
 
-  const total = best.total && best.total >= best.right + best.wrong ? best.total : 100;
+  const total = best.total && best.total >= best.right + best.wrong ? best.total : questions;
+  if (section && total >= questions * 2) return fail(`This has ${total} questions, so it looks like the whole test. Copy only the ${section.shortName} part, or choose "Whole test" above`);
   const notes: string[] = [];
   if (!best.agrees) notes.push("The numbers on this page don't confirm each other, so check right and wrong carefully");
-  if (!best.total) notes.push('The number of questions was not found, so it is set to 100');
+  if (!best.total) notes.push(`The number of questions was not found, so it is set to ${questions}`);
 
   const rank = /rank[^\d]{0,30}(\d[\d,]*)(?:\s*(?:\/|out of|of)\s*(\d[\d,]*))?/i.exec(text);
   const takers = rank?.[2] ?? /out of\s+(\d[\d,]*)\s+(?:test[- ]?takers|students|candidates)/i.exec(text)?.[1];
@@ -82,10 +95,17 @@ export function readResultText(input: string): ImportResult {
   const int = (s: string | undefined) => (s ? Number(s.replace(/,/g, '')) : undefined);
   const pct = percentile !== undefined && Number(percentile) <= 100 ? Number(percentile) : undefined;
 
+  const minutes = minutesIn(text);
+  // A page's total time says nothing about one section.
+  const time = minutes && minutes <= minutesAllowed(sectionId, exam) * 1.5 ? minutes : undefined;
+  const marks = oneMarking(exam) ? undefined : scoreIn(text, section ? sectionMarks(section) : fullMarks(exam));
+  const part = { total, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: section ? time : minutes };
+  if (section) return { ok: true, data: { sections: { [sectionId]: part }, notes } };
+
   return {
     ok: true,
     data: {
-      sections: { [OVERALL]: { total, right: best.right, wrong: best.wrong, minutes: minutesIn(text) } },
+      sections: { [OVERALL]: part },
       rank: int(rank?.[1]),
       takers: int(takers),
       percentile: pct,

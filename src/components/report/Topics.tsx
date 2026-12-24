@@ -1,22 +1,31 @@
 import { useState } from 'react';
 import { Minus, X } from 'lucide-react';
 import { topicMap, type Area, type Quadrant } from '../../engine/insights';
-import type { MarkingScheme } from '../../engine/types';
+import { markingOf, oneMarking } from '../../engine/score';
+import { OVERALL, type ExamConfig } from '../../engine/types';
 import { cn } from '../../lib/cn';
-import { formatScore } from '../../lib/format';
+import { formatMarks, formatPercent, formatScore } from '../../lib/format';
 import { Button } from '../ui/Button';
 import { Block } from './Block';
 
 const FIRST = 8;
 
+/** What a wrong and a skipped answer cost, in words. */
+function costNote(exam: ExamConfig): string {
+  const m = oneMarking(exam);
+  if (m) return `A wrong answer costs ${formatScore(m.correct - m.wrong)} marks: the ${formatScore(m.correct)} you missed and the ${formatScore(-m.wrong)} penalty. A skipped one costs ${formatScore(m.correct)}.`;
+  const usual = markingOf(OVERALL, exam);
+  return `A wrong answer costs the question's marks and a ${formatPercent(-usual.wrong / usual.correct)} penalty. A skipped one costs only its marks. Questions carry different marks, so these are averages for each section.`;
+}
+
 /** Marks lost in each topic, split into wrong and skipped. */
-export function TopicLosses({ list, marking, title = 'Marks lost by topic' }: { list: Area[]; marking: MarkingScheme; title?: string }) {
+export function TopicLosses({ list, exam, title = 'Marks lost by topic' }: { list: Area[]; exam: ExamConfig; title?: string }) {
   const [all, setAll] = useState(false);
   const lossy = list.filter((a) => a.lost > 0);
   if (lossy.length === 0) return null;
   const top = lossy[0].lost;
   return (
-    <Block title={title} note={`A wrong answer costs ${formatScore(marking.correct - marking.wrong)} marks: the ${formatScore(marking.correct)} you missed and the ${formatScore(-marking.wrong)} penalty. A skipped one costs ${formatScore(marking.correct)}.`}>
+    <Block title={title} note={costNote(exam)}>
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
         <li className="flex items-center gap-2">
           <Dot className="bg-danger" Icon={X} /> Wrong
@@ -27,7 +36,7 @@ export function TopicLosses({ list, marking, title = 'Marks lost by topic' }: { 
       </ul>
       <ol className="flex flex-col gap-4">
         {(all ? lossy : lossy.slice(0, FIRST)).map((a) => {
-          const wrong = a.wrong * (marking.correct - marking.wrong);
+          const wrong = a.lostToWrong;
           return (
             <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[calc(var(--spacing)*64)_minmax(0,1fr)_calc(var(--spacing)*12)]">
               <span className="text-sm">
@@ -36,7 +45,7 @@ export function TopicLosses({ list, marking, title = 'Marks lost by topic' }: { 
                   {[a.wrong && `${a.wrong} wrong`, a.skipped && `${a.skipped} skipped`].filter(Boolean).join(', ')}
                 </span>
               </span>
-              <span className="text-right text-base max-sm:col-start-2 max-sm:row-start-1 sm:order-last">−{formatScore(a.lost)}</span>
+              <span className="text-right text-base max-sm:col-start-2 max-sm:row-start-1 sm:order-last">−{formatMarks(a.lost)}</span>
               <span aria-hidden className="flex h-3 gap-0.5 max-sm:col-span-2">
                 {wrong > 0 && <span className="origin-left animate-grow rounded-xs bg-danger" style={{ width: `${(wrong / top) * 100}%` }} />}
                 {a.lost > wrong && <span className="origin-left animate-grow rounded-xs bg-border-strong" style={{ width: `${((a.lost - wrong) / top) * 100}%` }} />}

@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router';
 import { CalendarDays, House, Moon, Plus, Sun, TrendingUp } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { cn } from '../../lib/cn';
+import { ExamSwitch } from '../ExamSwitch';
 import { buttonClass, IconButton } from './Button';
 import { Logo } from './Logo';
 import { TopBar } from './TopBar';
@@ -18,11 +19,14 @@ export function AppShell({
   children,
   width = 'default',
   dock = true,
+  examSwitch = false,
 }: {
   children: ReactNode;
   width?: 'default' | 'narrow';
   /** Hide the phone dock on screens that bring their own bottom action. */
   dock?: boolean;
+  /** Show the exam choice, on screens that are about one exam. */
+  examSwitch?: boolean;
 }) {
   const { theme, toggle } = useTheme();
   return (
@@ -73,6 +77,11 @@ export function AppShell({
           width === 'narrow' ? 'max-w-3xl' : 'max-w-5xl',
         )}
       >
+        {examSwitch && (
+          <div className="mb-6 sm:mb-8">
+            <ExamSwitch />
+          </div>
+        )}
         {children}
       </main>
       <footer

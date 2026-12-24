@@ -1,15 +1,16 @@
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, Download, Plus, Star } from 'lucide-react';
-import { exam } from '../config/exams';
 import { sectionTotals, topicAreas, trend } from '../engine/insights';
-import { fullMarks, overall } from '../engine/score';
-import type { Result } from '../engine/types';
+import { fullMarks, overall, scoreDoubt } from '../engine/score';
+import type { ExamConfig, Result } from '../engine/types';
+import { useExam } from '../hooks/useExam';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useResults } from '../hooks/useResults';
 import { cn } from '../lib/cn';
-import { formatDay, formatPercent, formatScore } from '../lib/format';
+import { formatDay, formatMarks, formatPercent, formatScore } from '../lib/format';
 import { Block } from '../components/report/Block';
+import { ExamFacts } from '../components/ExamFacts';
 import { SectionIcon } from '../components/SectionIcon';
 import { AppShell } from '../components/ui/AppShell';
 import { Artwork } from '../components/ui/Artwork';
@@ -23,12 +24,13 @@ import { ErrorState } from '../components/ui/State';
 const TrendChart = lazy(() => import('../components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 
 export function HomeScreen() {
+  const exam = useExam();
   const { state, reload } = useResults();
   const install = useInstallPrompt();
   const results = state.status === 'ready' ? state.results : [];
 
   return (
-    <AppShell>
+    <AppShell examSwitch>
       <section className="mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-10">
         <div className="flex flex-col gap-3">
           <h1 className="text-4xl font-light text-balance sm:text-5xl">
@@ -52,16 +54,23 @@ export function HomeScreen() {
       )}
       {state.status === 'ready' && (
         <div className="flex flex-col gap-6">
-          <Hero latest={results[0]} />
-          {results.length > 0 && <Dashboard results={results} target={state.target} />}
+          <Hero exam={exam} latest={results[0]} />
+          {results.length > 0 && <Dashboard exam={exam} results={results} target={state.target} />}
+          <ExamFacts exam={exam} />
         </div>
       )}
     </AppShell>
   );
 }
 
-function Hero({ latest }: { latest?: Result }) {
-  const score = latest && overall(latest, exam.marking);
+/** The score as shown in lists: a whole number when it is only an estimate. */
+function shownScore(r: Result, exam: ExamConfig): string {
+  const { score } = overall(r, exam);
+  return scoreDoubt(r, exam) ? `~${formatScore(Math.round(score))}` : formatScore(score);
+}
+
+function Hero({ exam, latest }: { exam: ExamConfig; latest?: Result }) {
+  const score = latest && overall(latest, exam);
   return (
     <div className="relative animate-rise overflow-hidden rounded-xl bg-surface shadow-e2 glass-edge">
       <Artwork className="absolute inset-0 size-full object-[72%_0] max-sm:h-64 max-sm:mask-fade-down sm:object-[80%_50%]" />
@@ -69,13 +78,13 @@ function Hero({ latest }: { latest?: Result }) {
         <div className="relative flex w-full flex-col gap-5 rounded-lg p-6 glass-art glass-edge sm:p-8">
           <p className="flex items-center gap-2 text-sm text-text-muted">
             <Star size={14} className="fill-current text-accent" aria-hidden />
-            {latest ? 'Latest result' : exam.name}
+            {latest ? `Latest ${exam.name} result` : exam.name}
           </p>
           {latest && score ? (
             <div className="flex flex-col gap-1">
               <h2 className="text-lg font-normal">{latest.name}</h2>
               <p className="text-4xl font-light">
-                {formatScore(score.score)} <span className="text-lg text-text-muted">/ {formatScore(score.max)}</span>
+                {shownScore(latest, exam)} <span className="text-lg text-text-muted">/ {formatScore(score.max)}</span>
               </p>
               <p className="text-sm text-text-muted">
                 {formatPercent(score.accuracy)} accuracy · {score.attempted} of {score.total} attempted
@@ -113,12 +122,12 @@ function Hero({ latest }: { latest?: Result }) {
   );
 }
 
-function Dashboard({ results, target }: { results: Result[]; target: number | null }) {
-  const points = trend(results, exam.marking);
+function Dashboard({ exam, results, target }: { exam: ExamConfig; results: Result[]; target: number | null }) {
+  const points = trend(results, exam);
   const topics = topicAreas(results, exam).filter((a) => a.lost > 0);
   return (
     <>
-      <SectionTiles results={results} />
+      <SectionTiles exam={exam} results={results} />
       {points.length > 1 && (
         <Block title="Your progress" note="Score as a share of full marks, across every result.">
           <Suspense fallback={<Skeleton className="h-60" />}>
@@ -133,7 +142,7 @@ function Dashboard({ results, target }: { results: Result[]; target: number | nu
               <li key={a.id} className="flex flex-col gap-1">
                 <h3 className="text-base font-medium">{a.name}</h3>
                 <p className="text-xs text-text-subtle">
-                  {a.sectionName} · {formatScore(a.lost)} marks lost
+                  {a.sectionName} · {formatMarks(a.lost)} marks lost
                 </p>
                 <p className="mt-1 text-sm text-text-muted">{a.topic?.tip}</p>
               </li>
@@ -148,7 +157,7 @@ function Dashboard({ results, target }: { results: Result[]; target: number | nu
         <Card className="overflow-hidden">
           <ul className="divide-y divide-border">
             {results.map((r) => (
-              <ResultRow key={r.id} result={r} />
+              <ResultRow key={r.id} exam={exam} result={r} />
             ))}
           </ul>
         </Card>
@@ -158,7 +167,7 @@ function Dashboard({ results, target }: { results: Result[]; target: number | nu
 }
 
 /** One tile per section, with accuracy so far. The weakest glows gold: focus there. */
-function SectionTiles({ results }: { results: Result[] }) {
+function SectionTiles({ exam, results }: { exam: ExamConfig; results: Result[] }) {
   const totals = sectionTotals(results, exam).filter((t) => t.score.attempted > 0);
   if (totals.length === 0) return null;
   const lowest = Math.min(...totals.map((t) => t.score.accuracy));
@@ -188,13 +197,13 @@ function SectionTiles({ results }: { results: Result[] }) {
   );
 }
 
-function ResultRow({ result }: { result: Result }) {
-  const score = overall(result, exam.marking);
+function ResultRow({ exam, result }: { exam: ExamConfig; result: Result }) {
+  const score = overall(result, exam);
   return (
     <li>
       <Link to={`/report/${result.id}`} className="flex items-center gap-4 p-4 transition-colors duration-(--m-fast) hover:bg-surface-subtle sm:px-6">
         <Ring value={score.score / score.max} className="size-14">
-          <span className="text-sm font-medium">{formatScore(score.score)}</span>
+          <span className="text-sm font-medium">{shownScore(result, exam)}</span>
         </Ring>
         <div className="min-w-0 flex-1 sm:w-60 sm:flex-none">
           <p className="truncate text-base">{result.name}</p>

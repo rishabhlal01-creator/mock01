@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from './dates';
 import { lostMarks } from './insights';
-import type { ExamConfig, Result, Topic } from './types';
+import { minutesAllowed } from './score';
+import { OVERALL, type ExamConfig, type Result, type Topic } from './types';
 
 export const STEPS = ['learn', 'practise', 'timed', 'revise'] as const;
 export type Step = (typeof STEPS)[number];
@@ -58,9 +59,12 @@ const STEADY = 2; // questions' worth of section average mixed in, so one lucky 
 const WORTH_IT = 1; // marks per paper below which a topic is left alone
 const DEFAULT_WEEKS = 8;
 const MAX_WEEKS = 26;
-const MOCK_HOURS = 2; // one hour to take it, one to go through it
 const TOPIC_HOURS_A_WEEK = 4; // spread a big topic over weeks; long single stretches don't stick
+const LAST_DAYS_HOURS = 2; // in the last week, touch more topics instead of going deep
 const LEAST_SHARE = 0.4; // when time is short, topics shrink to this share of their full hours
+
+/** Hours for one full mock: the paper itself, plus an hour to go through it. */
+const mockHours = (exam: ExamConfig) => Math.max(1, Math.round(minutesAllowed(OVERALL, exam) / 60)) + 1;
 
 /**
  * Ranks topics by the marks at stake in a typical paper: how often a topic is
@@ -68,10 +72,10 @@ const LEAST_SHARE = 0.4; // when time is short, topics shrink to this share of t
  * average ones that come up all the time.
  */
 export function priorities(results: Result[], exam: ExamConfig): Priority[] {
-  const m = exam.marking;
   const recent = [...results].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   return exam.sections
     .flatMap((section) => {
+      const m = section.marking;
       const parts = recent.flatMap((r) => r.sections.filter((s) => s.sectionId === section.id)).slice(0, RECENT);
       const total = parts.reduce((n, s) => n + s.total, 0);
       if (total === 0) return [];
@@ -142,30 +146,34 @@ export function buildPlan(
   const all = priorities(results, exam).filter((p) => !finished.includes(p.topicId));
   const count = weeksUntil(start, prefs.examDate);
   const finalWeeks = count < 2 ? 0 : count < 5 ? 1 : Math.min(4, Math.round(count * 0.2));
-  const perWeek = Math.max(1, Math.floor(prefs.hoursPerDay * prefs.daysPerWeek));
+  const mock = mockHours(exam);
+  // With less than a week to go, count only the days that are left.
+  const days = prefs.examDate ? Math.min(prefs.daysPerWeek, Math.max(1, daysBetween(start, prefs.examDate))) : prefs.daysPerWeek;
+  const perWeek = Math.max(1, Math.floor(prefs.hoursPerDay * days));
 
   const weeks = Array.from({ length: count }, (_, i): PlanWeek => {
     const base = { start: addDays(start, i * 7), items: [] };
-    if (i >= count - finalWeeks) return { ...base, kind: 'final', ...finalMix(perWeek) };
+    if (i >= count - finalWeeks) return { ...base, kind: 'final', ...finalMix(perWeek, mock) };
     // A mock every week, or every second week when hours are few.
-    const mocks = perWeek >= 6 || (perWeek >= 4 && i % 2 === 1) ? 1 : 0;
+    const mocks = perWeek >= mock * 3 || (perWeek >= mock * 2 && i % 2 === 1) ? 1 : 0;
     return { ...base, kind: 'study', mocks, reviseHours: i > 0 && perWeek >= 6 ? Math.max(1, Math.round(perWeek * 0.15)) : 0 };
   });
-  const free = (w: PlanWeek) => Math.max(1, perWeek - w.mocks * MOCK_HOURS - w.reviseHours);
+  const free = (w: PlanWeek) => Math.max(1, perWeek - w.mocks * mock - w.reviseHours);
 
   // Short on time: a few good hours on more topics beat many hours on a few.
   const available = weeks.reduce((n, w) => n + (w.kind === 'study' ? free(w) : 0), 0);
   const needed = all.reduce((n, p) => n + p.hours, 0);
   const share = Math.min(1, Math.max(LEAST_SHARE, available / Math.max(1, needed)));
-  const queue = all.map((p) => ({ ...p, left: Math.max(2, Math.round(p.hours * share)) }));
+  const most = prefs.examDate && count === 1 ? LAST_DAYS_HOURS : Infinity;
+  const queue = all.map((p) => ({ ...p, left: Math.min(most, Math.max(2, Math.round(p.hours * share))) }));
 
   for (const week of weeks) {
     if (week.kind === 'final') continue;
     if (queue.length === 0) {
       // Topics done early: steady practice until the final stretch.
-      const mix = finalMix(perWeek);
+      const mix = finalMix(perWeek, mock);
       const mocks = Math.min(2, mix.mocks);
-      Object.assign(week, { kind: 'final', mocks, reviseHours: Math.max(1, perWeek - mocks * MOCK_HOURS) });
+      Object.assign(week, { kind: 'final', mocks, reviseHours: Math.max(1, perWeek - mocks * mock) });
       continue;
     }
     fillWeek(week, queue, free(week));
@@ -191,9 +199,9 @@ export function buildPlan(
 }
 
 /** Revision and full mocks, for weeks with no new topics. */
-function finalMix(perWeek: number): Pick<PlanWeek, 'mocks' | 'reviseHours'> {
-  const mocks = Math.max(1, Math.min(5, Math.round((perWeek * 0.4) / MOCK_HOURS)));
-  return { mocks, reviseHours: Math.max(1, perWeek - mocks * MOCK_HOURS) };
+function finalMix(perWeek: number, mock: number): Pick<PlanWeek, 'mocks' | 'reviseHours'> {
+  const mocks = Math.max(1, Math.min(5, Math.round((perWeek * 0.4) / mock)));
+  return { mocks, reviseHours: Math.max(1, perWeek - mocks * mock) };
 }
 
 /** Gives a week its topics: best first, a few hours each, no section taking over half if others are waiting. */
@@ -237,8 +245,10 @@ export function findTopic(exam: ExamConfig, id: string): { topic: Topic; section
   return null;
 }
 
-/** What to do for one step of one topic. */
-export function stepText(step: Step, topic: Topic, section: ExamConfig['sections'][number]): string {
+/** What to do for one step of one topic. `daysLeft` counts from the start of its week to the exam. */
+export function stepText(step: Step, topic: Topic, section: ExamConfig['sections'][number], daysLeft: number | null = null): string {
+  // Coming back after 10 days is no use when the exam is sooner.
+  if (step === 'revise' && daysLeft !== null && daysLeft <= 10) return 'Go over your wrong ones again, once, before the exam.';
   return step === 'learn' ? topic.learn : section.method[step];
 }
 

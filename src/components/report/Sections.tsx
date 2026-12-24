@@ -1,4 +1,4 @@
-import { scoreOf, sectionLabel, type Score } from '../../engine/score';
+import { markingOf, scoreOf, sectionLabel, type Score } from '../../engine/score';
 import type { ExamConfig, Result } from '../../engine/types';
 import { formatPercent, formatScore } from '../../lib/format';
 import { OutcomeBar } from '../ui/Bars';
@@ -6,9 +6,15 @@ import { Block } from './Block';
 
 const seconds = (s: Score) => (s.minutes && s.attempted ? `${Math.round((s.minutes * 60) / s.attempted)}s` : '–');
 
-/** Every section side by side: outcomes, accuracy, attempts and pace. */
+/** "11–25": what counted as a good number of attempts, scaled to this test's length. */
+function goodAttempts(sectionId: string, total: number, exam: ExamConfig): string | null {
+  const good = exam.sections.find((s) => s.id === sectionId)?.goodAttempts;
+  return good ? `${Math.round((good.from / good.of) * total)}–${Math.round((good.to / good.of) * total)}` : null;
+}
+
+/** Every section side by side: outcomes, accuracy, attempts and pace. `exam` is in the result's own pattern. */
 export function Sections({ result, exam }: { result: Result; exam: ExamConfig }) {
-  const rows = result.sections.map((s) => ({ id: s.sectionId, ...sectionLabel(s.sectionId, exam), score: scoreOf(s, exam.marking) }));
+  const rows = result.sections.map((s) => ({ id: s.sectionId, ...sectionLabel(s.sectionId, exam), score: scoreOf(s, markingOf(s.sectionId, exam)), good: goodAttempts(s.sectionId, s.total, exam) }));
   const best = [...rows].sort((a, b) => b.score.score / b.score.max - a.score.score / a.score.max);
   return (
     <Block
@@ -16,7 +22,7 @@ export function Sections({ result, exam }: { result: Result; exam: ExamConfig })
       note={rows.length > 1 && `${best[0].name} was your strongest. ${best.at(-1)!.name} has the most room to grow.`}
     >
       <ul className="flex flex-col divide-y divide-border">
-        {rows.map(({ id, name, score }) => (
+        {rows.map(({ id, name, score, good }) => (
           <li key={id} className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
             <div className="flex items-baseline justify-between gap-4">
               <h3 className="text-base font-medium">{name}</h3>
@@ -33,13 +39,17 @@ export function Sections({ result, exam }: { result: Result; exam: ExamConfig })
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-text-subtle">{label}</dt>
-                  <dd>{value}</dd>
+                  <dd>
+                    {value}
+                    {label === 'Attempted' && good && <span className="block text-xs text-text-subtle">{good} was good in 2025</span>}
+                  </dd>
                 </div>
               ))}
             </dl>
           </li>
         ))}
       </ul>
+      {exam.attemptsNote && <p className="text-xs text-text-subtle">{exam.attemptsNote}</p>}
     </Block>
   );
 }
@@ -48,7 +58,7 @@ export function Sections({ result, exam }: { result: Result; exam: ExamConfig })
 export function Pace({ result, exam }: { result: Result; exam: ExamConfig }) {
   const rows = result.sections
     .filter((s) => s.minutes)
-    .map((s) => ({ name: sectionLabel(s.sectionId, exam).name, rate: scoreOf(s, exam.marking).score / s.minutes!, minutes: s.minutes! }))
+    .map((s) => ({ name: sectionLabel(s.sectionId, exam).name, rate: scoreOf(s, markingOf(s.sectionId, exam)).score / s.minutes!, minutes: s.minutes! }))
     .sort((a, b) => b.rate - a.rate);
   if (rows.length < 2) return null;
   const top = Math.max(...rows.map((r) => r.rate), 0.01);

@@ -1,40 +1,40 @@
 import { useState, type CSSProperties } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { breakEven, gainFrom, guessNet, routeToTarget, type Area } from '../../engine/insights';
-import type { Score } from '../../engine/score';
-import type { MarkingScheme, Result } from '../../engine/types';
+import { fullMarks, markingOf, oneMarking, type Score } from '../../engine/score';
+import { OVERALL, type ExamConfig, type Result } from '../../engine/types';
 import { cn } from '../../lib/cn';
-import { formatChange, formatPercent, formatScore } from '../../lib/format';
+import { formatChange, formatMarks, formatPercent, formatScore } from '../../lib/format';
 import { NumberField } from '../form/Fields';
 import { Meter } from '../ui/Bars';
 import { Button } from '../ui/Button';
 import { Block } from './Block';
+import { CutoffFinder } from './Cutoffs';
 
 /** How far the score is from the student's own target, and the shortest way there. */
 export function Gap({
   score,
-  examMax,
+  exam,
   list,
-  marking,
   target,
   onTarget,
 }: {
   score: Score;
-  examMax: number;
+  exam: ExamConfig;
   list: Area[];
-  marking: MarkingScheme;
   target: number | null;
   onTarget: (t: number | null) => void;
 }) {
+  const examMax = fullMarks(exam);
   const [text, setText] = useState(target === null ? '' : String(target));
   const typed = text.trim() === '' ? null : Number(text);
   const valid = typed === null || (typed > 0 && typed <= examMax);
   // Shorter tests are compared at the same percentage.
   const goal = target === null ? null : (target / examMax) * score.max;
   const gap = goal === null ? 0 : goal - score.score;
-  const route = routeToTarget(list, gap, marking);
+  const route = routeToTarget(list, gap);
   return (
-    <Block title="Gap to your target" note="Set the score you want. Past cut-offs for your category and post are a good guide.">
+    <Block title="Gap to your target" note={`Set the score you want. ${exam.targetNote}`}>
       <NumberField
         label={`Target score out of ${examMax}`}
         value={text}
@@ -47,16 +47,26 @@ export function Gap({
           if (n === null || (n > 0 && n <= examMax)) onTarget(n);
         }}
       />
+      {exam.cutoffs && (
+        <CutoffFinder
+          table={exam.cutoffs}
+          examMax={examMax}
+          onUse={(n) => {
+            setText(String(n));
+            onTarget(n);
+          }}
+        />
+      )}
       {goal !== null && (
         <>
           <div className="flex flex-col gap-2">
             <p className="text-lg">
               {gap > 0 ? (
                 <>
-                  <span className="font-semibold">{formatScore(gap)} marks</span> to go
+                  <span className="font-semibold">{formatMarks(gap)} marks</span> to go
                 </>
               ) : (
-                <>You're there, with {formatScore(-gap)} marks to spare</>
+                <>You're there, with {formatMarks(-gap)} marks to spare</>
               )}
             </p>
             <Meter value={score.score / goal} label="Progress to target" className="h-3" />
@@ -67,7 +77,7 @@ export function Gap({
           </div>
           {gap > 0 && route.steps.length > 0 && (
             <div className="flex flex-col gap-3">
-              <h3 className="text-base font-medium">{route.covered >= gap ? 'One way to get there' : `This covers ${formatScore(route.covered)} of it`}</h3>
+              <h3 className="text-base font-medium">{route.covered >= gap ? 'One way to get there' : `This covers ${formatMarks(route.covered)} of it`}</h3>
               <ul className="divide-y divide-border border-y border-border">
                 {route.steps.map((s) => (
                   <li key={s.area.id} className="flex items-baseline justify-between gap-4 py-3 text-sm">
@@ -94,11 +104,11 @@ export function Gap({
 const SLIDERS = 6;
 
 /** Sliders that answer "what if I got better at this?" with a new score. */
-export function WhatIf({ score, list, marking }: { score: Score; list: Area[]; marking: MarkingScheme }) {
+export function WhatIf({ score, list }: { score: Score; list: Area[] }) {
   const [right, setRight] = useState<Record<string, number>>({});
   const items = list.filter((a) => a.rightsKnown).slice(0, SLIDERS);
   if (items.length === 0) return null;
-  const gain = items.reduce((n, a) => n + gainFrom(a, right[a.id] ?? a.right, marking), 0);
+  const gain = items.reduce((n, a) => n + gainFrom(a, right[a.id] ?? a.right), 0);
   return (
     <Block title="What if you improved?" note="Move a slider to see your new score. These are the places where you lost the most.">
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-md bg-surface-subtle p-5" aria-live="polite">
@@ -146,9 +156,12 @@ export function WhatIf({ score, list, marking }: { score: Score; list: Area[]; m
 }
 
 /** Did guessing help? Only answerable when the student remembers their guesses. */
-export function Guesses({ result, marking }: { result: Result; marking: MarkingScheme }) {
+export function Guesses({ result, exam }: { result: Result; exam: ExamConfig }) {
+  const one = oneMarking(exam);
+  // Guesses aren't tied to a section, so they are valued as average questions.
+  const marking = one ?? markingOf(OVERALL, exam);
   const need = breakEven(marking);
-  const rule = `At ${formatChange(marking.correct)} and ${formatScore(marking.wrong)}, a guess pays off if you're right more than 1 time in ${Math.round(1 / need)}.`;
+  const rule = `${one ? `At ${formatChange(one.correct)} and ${formatScore(one.wrong)}` : `With ${formatPercent(-marking.wrong / marking.correct)} of a question's marks lost for a wrong answer`}, a guess pays off if you're right more than 1 time in ${Math.round(1 / need)}.`;
   const g = result.guesses;
   if (!g) {
     return (
@@ -162,8 +175,8 @@ export function Guesses({ result, marking }: { result: Result; marking: MarkingS
     <Block title="Was guessing worth it?" note={rule}>
       <p className="text-lg">
         {net > 0 ? 'Yes. ' : net < 0 ? 'Not this time. ' : 'It made no difference. '}
-        {g.total} guesses, {g.right} right ({formatPercent(g.right / g.total)}):{' '}
-        <span className={cn('font-semibold', net > 0 ? 'text-success' : net < 0 && 'text-danger')}>{formatChange(net)} marks</span>
+        {g.total} guesses, {g.right} right ({formatPercent(g.right / g.total)}): {!one && 'about '}
+        <span className={cn('font-semibold', net > 0 ? 'text-success' : net < 0 && 'text-danger')}>{formatChange(Math.round(net * 10) / 10)} marks</span>
       </p>
     </Block>
   );

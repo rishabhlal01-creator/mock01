@@ -1,15 +1,17 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CalendarDays, ChartNoAxesColumn, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
-import { exam } from '../config/exams';
-import { sampleResult } from '../config/sample';
-import { areas, diagnose, topicAreas, trend } from '../engine/insights';
-import { fullMarks, overall } from '../engine/score';
-import { OVERALL, type Result } from '../engine/types';
+import { findExam } from '../config/exams';
+import { samples } from '../config/sample';
+import { areas, diagnose, topicAreas, trend, type Area } from '../engine/insights';
+import { fullMarks, overall, scoreDoubt, withPattern } from '../engine/score';
+import { OVERALL, type ExamConfig, type Result } from '../engine/types';
 import { useCountUp } from '../hooks/useCountUp';
+import { chooseExam, useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
-import { formatDay, formatMinutes, formatPercent, formatScore } from '../lib/format';
+import { formatDay, formatMarks, formatMinutes, formatPercent, formatScore } from '../lib/format';
 import { deleteResult } from '../storage/db';
+import { SectionMinimums } from '../components/report/Cutoffs';
 import { MarkFlow } from '../components/report/MarkFlow';
 import { Gap, Guesses, WhatIf } from '../components/report/Plan';
 import { Pace, Sections } from '../components/report/Sections';
@@ -29,9 +31,18 @@ const TrendChart = lazy(() => import('../components/charts/TrendChart').then((m)
 
 export function ReportScreen() {
   const { id = '' } = useParams();
-  const { state, reload, setTarget } = useResults();
+  const exam = useExam();
+  const { state, reload, setTarget, setMinimum } = useResults();
+  const result =
+    id === 'sample' ? samples[exam.id] : state.status !== 'ready' ? undefined : id === 'latest' ? state.results[0] : state.all.find((r) => r.id === id);
 
-  if (state.status === 'loading') {
+  // A link can open a result of the other exam. The whole app follows it there.
+  const other = result && result.examId !== exam.id && findExam(result.examId);
+  useEffect(() => {
+    if (other) chooseExam(other.id);
+  }, [other]);
+
+  if (state.status === 'loading' || other) {
     return (
       <AppShell>
         <Skeleton className="mb-8 h-20 max-w-md" />
@@ -49,7 +60,6 @@ export function ReportScreen() {
       </AppShell>
     );
   }
-  const result = id === 'sample' ? sampleResult : id === 'latest' ? state.results[0] : state.results.find((r) => r.id === id);
   if (!result) {
     return (
       <AppShell>
@@ -66,26 +76,50 @@ export function ReportScreen() {
       </AppShell>
     );
   }
-  return <Report key={result.id} result={result} all={state.results} target={state.target} onTarget={setTarget} />;
+  return (
+    <Report key={`${exam.id}-${result.id}`} base={exam} result={result} all={state.results} target={state.target} onTarget={setTarget} minimums={state.minimums} onMinimum={setMinimum} />
+  );
 }
 
-function Report({ result, all, target, onTarget }: { result: Result; all: Result[]; target: number | null; onTarget: (t: number | null) => void }) {
+function Report({
+  base,
+  result,
+  all,
+  target,
+  onTarget,
+  minimums,
+  onMinimum,
+}: {
+  base: ExamConfig;
+  result: Result;
+  all: Result[];
+  target: number | null;
+  onTarget: (t: number | null) => void;
+  minimums: Record<string, number>;
+  onMinimum: (sectionId: string, minimum: number | null) => void;
+}) {
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const sample = result.id === 'sample';
-  const m = exam.marking;
-  const score = overall(result, m);
+  // The paper as it was for this result, which may be an older pattern.
+  const exam = withPattern(base, result.pattern);
+  const score = overall(result, exam);
+  const doubt = scoreDoubt(result, exam);
   const verdict = diagnose(result, exam);
   const list = areas(result, exam);
+  // Named topics come before mistakes nobody has named: only those can be studied.
+  const unnamed = (a: Area) => !a.topic && !a.rightsKnown;
+  const first = [...list.filter((a) => !unnamed(a)), ...list.filter(unnamed)].slice(0, 3);
   const topics = topicAreas([result], exam);
-  const points = sample ? [] : trend(all, m);
-  const examMax = fullMarks(exam);
+  const points = sample ? [] : trend(all, base);
+  const examMax = fullMarks(base);
   const onlyTotals = result.sections.some((s) => s.sectionId === OVERALL);
   const missing = result.sections.filter((s) => s.topics.length === 0);
-  const shown = useCountUp(score.score);
+  const final = doubt ? Math.round(score.score) : score.score;
+  const shown = useCountUp(final);
 
   return (
-    <AppShell>
+    <AppShell examSwitch={sample}>
       {sample && (
         <Card className="mb-8 flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
           <p className="text-sm">This is a sample with made-up numbers.</p>
@@ -119,13 +153,14 @@ function Report({ result, all, target, onTarget }: { result: Result; all: Result
           <div className="flex flex-col items-center gap-8 sm:flex-row">
             <Ring value={shown / score.max} className="size-48">
               <p className="text-4xl font-light" aria-hidden>
-                {formatScore(shown === score.score ? shown : Math.round(shown))}
+                {doubt && <span className="block text-sm text-text-muted">about</span>}
+                {formatScore(shown === final ? shown : Math.round(shown))}
               </p>
               <p className="text-sm text-text-muted" aria-hidden>
                 out of {formatScore(score.max)}
               </p>
               <p className="sr-only">
-                Score: {formatScore(score.score)} out of {formatScore(score.max)}
+                Score: {doubt && 'about '}{formatScore(final)} out of {formatScore(score.max)}
               </p>
             </Ring>
             <div className="flex flex-col gap-3">
@@ -142,13 +177,25 @@ function Report({ result, all, target, onTarget }: { result: Result; all: Result
           </dl>
         </Card>
 
+        {doubt && (
+          <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+            <p className="min-w-0 flex-1 basis-60 text-sm text-text-muted">
+              <span className="block text-base font-medium text-text">This score is an estimate</span>
+              Some questions carry 2 marks and some 1, so with these right and wrong answers it could be anywhere from {formatScore(doubt.low)} to {formatScore(doubt.high)}. Add the marks from your result page to make it exact.
+            </p>
+            <Link to={`/edit/${result.id}`} className={buttonClass('secondary')}>
+              Add marks
+            </Link>
+          </Card>
+        )}
+
         {list.length > 0 && !onlyTotals && (
           <section aria-labelledby="first" className="flex flex-col gap-4">
             <h2 id="first" className="text-xl font-normal">
               Work on these first
             </h2>
             <ol className="grid gap-4 md:grid-cols-3">
-              {list.slice(0, 3).map((a, i) => (
+              {first.map((a, i) => (
                 <li key={a.id} className="relative flex flex-col gap-3 rounded-lg bg-surface p-5 shadow-e1 glass-edge">
                   <div className="flex items-start gap-3">
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-xs font-semibold text-accent">{i + 1}</span>
@@ -158,7 +205,7 @@ function Report({ result, all, target, onTarget }: { result: Result; all: Result
                     </div>
                   </div>
                   <p className="text-sm">
-                    <span className="font-semibold">{formatScore(a.lost)} marks</span> lost here
+                    <span className="font-semibold">{formatMarks(a.lost)} marks</span> lost here
                   </p>
                   <p className="text-sm text-text-muted">{a.topic?.tip ?? [a.wrong && `${a.wrong} wrong`, a.skipped && `${a.skipped} skipped`].filter(Boolean).join(' and ')}</p>
                 </li>
@@ -201,14 +248,15 @@ function Report({ result, all, target, onTarget }: { result: Result; all: Result
           </Card>
         )}
 
-        <MarkFlow score={score} marking={m} />
-        <Gap score={score} examMax={examMax} list={list} marking={m} target={target} onTarget={onTarget} />
+        <MarkFlow score={score} exam={exam} />
+        <Gap score={score} exam={base} list={list} target={target} onTarget={onTarget} />
+        {base.sectionCutoffs && !onlyTotals && <SectionMinimums result={result} exam={base} minimums={minimums} onChange={onMinimum} />}
         {!onlyTotals && <Sections result={result} exam={exam} />}
         <Pace result={result} exam={exam} />
-        <TopicLosses list={topics} marking={m} />
+        <TopicLosses list={topics} exam={exam} />
         <TopicMap list={topics} />
-        <WhatIf score={score} list={list} marking={m} />
-        <Guesses result={result} marking={m} />
+        <WhatIf score={score} list={list} />
+        <Guesses result={result} exam={exam} />
         {points.length > 1 && (
           <Block title="Your progress" note="Every result you've added, as a share of full marks, so tests of different lengths compare fairly.">
             <Suspense fallback={<Skeleton className="h-60" />}>

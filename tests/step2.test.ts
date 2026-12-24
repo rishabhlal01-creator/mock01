@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { exam } from '../src/config/exams';
-import { sampleResult } from '../src/config/sample';
+import { exams } from '../src/config/exams';
+import { sscCglTier1 as exam } from '../src/config/exams/ssc-cgl-tier1';
+import { samples } from '../src/config/sample';
 import { makeBackup, readBackup } from '../src/engine/backup';
 import { addDays, daysBetween, isDate } from '../src/engine/dates';
 import { emptyDraft, readDraft } from '../src/engine/draft';
@@ -12,6 +13,7 @@ import { readCells, readSheet, template, toCsv } from '../src/importers/sheet';
 import { readResultText } from '../src/importers/text';
 import { fillDraft, type ImportResult } from '../src/importers/types';
 
+const sampleResult = samples[exam.id];
 const day = '2026-06-01';
 const make = (over: Partial<Result>): Result => ({ ...sampleResult, id: 'x', ...over });
 const data = (r: ImportResult) => {
@@ -127,7 +129,7 @@ describe('progress', () => {
     expect(r.points.map((p) => p.percent)).toEqual([0.73, 1]);
   });
   it('groups platforms whatever the capitals', () => {
-    expect(platforms([sampleResult, better, make({ id: 'c', kind: 'real', platform: '' })], exam.marking)).toMatchObject([{ name: 'Sample', tests: 2 }, { name: 'Real exam', tests: 1 }]);
+    expect(platforms([sampleResult, better, make({ id: 'c', kind: 'real', platform: '' })], exam)).toMatchObject([{ name: 'Sample', tests: 2 }, { name: 'Real exam', tests: 1 }]);
   });
   it('reports only clear changes with enough questions behind them', () => {
     const { up, down } = movers([sampleResult, better], exam);
@@ -180,7 +182,7 @@ Utilized Time
 Wasted Time
 15m 2s`;
   it('finds everything the page shows', () => {
-    expect(data(readResultText(page))).toEqual({
+    expect(data(readResultText(page, exam))).toEqual({
       sections: { [OVERALL]: { total: 100, right: 55, wrong: 0, minutes: 41 } },
       rank: 4399,
       takers: 9786,
@@ -189,16 +191,16 @@ Wasted Time
     });
   });
   it('reads numbers placed before their labels', () => {
-    expect(data(readResultText('62 Correct 18 Wrong 20 Unattempted 80 Attempted')).sections[OVERALL]).toMatchObject({ total: 100, right: 62, wrong: 18 });
+    expect(data(readResultText('62 Correct 18 Wrong 20 Unattempted 80 Attempted', exam)).sections[OVERALL]).toMatchObject({ total: 100, right: 62, wrong: 18 });
   });
   it('reads one-line summaries and other wordings', () => {
-    expect(data(readResultText('Attempted: 80, Right answers: 62, Wrong answers: 18. Time taken: 58:30. Rank 1,204 / 15,000')).sections[OVERALL]).toMatchObject({ right: 62, wrong: 18, minutes: 59 });
-    expect(data(readResultText('Rank 1,204 / 15,000 correct 5 incorrect 2 attempted 7'))).toMatchObject({ rank: 1204, takers: 15000 });
+    expect(data(readResultText('Attempted: 80, Right answers: 62, Wrong answers: 18. Time taken: 58:30. Rank 1,204 / 15,000', exam)).sections[OVERALL]).toMatchObject({ right: 62, wrong: 18, minutes: 59 });
+    expect(data(readResultText('Rank 1,204 / 15,000 correct 5 incorrect 2 attempted 7', exam))).toMatchObject({ rank: 1204, takers: 15000 });
   });
   it('warns when numbers do not confirm each other, and refuses when there are none', () => {
-    expect(data(readResultText('Correct 40 Incorrect 10')).notes).toHaveLength(2);
-    expect(readResultText('Congratulations! Keep going.').ok).toBe(false);
-    expect(readResultText('  ').ok).toBe(false);
+    expect(data(readResultText('Correct 40 Incorrect 10', exam)).notes).toHaveLength(2);
+    expect(readResultText('Congratulations! Keep going.', exam).ok).toBe(false);
+    expect(readResultText('  ', exam).ok).toBe(false);
   });
 });
 
@@ -282,19 +284,23 @@ describe('spreadsheets', () => {
 
 describe('backup', () => {
   const plan = buildPlan([sampleResult], exam, { examDate: null, hoursPerDay: 2, daysPerWeek: 6 }, day, 1);
-  const file = makeBackup({ results: [sampleResult], target: 150, plan }, new Date(0));
+  const file = makeBackup({ results: [sampleResult], targets: { [exam.id]: 150 }, plans: [plan] }, new Date(0));
   it('restores exactly what was saved', () => {
-    expect(readBackup(file, exam)).toEqual({ ok: true, skipped: 0, backup: { results: [sampleResult], target: 150, plan } });
+    expect(readBackup(file, exams)).toEqual({ ok: true, skipped: 0, backup: { results: [sampleResult], targets: { [exam.id]: 150 }, plans: [plan] } });
   });
   it('refuses other files with a reason', () => {
-    expect(readBackup('not json', exam)).toMatchObject({ ok: false });
-    expect(readBackup('{"a":1}', exam)).toMatchObject({ ok: false });
-    expect(readBackup(file.replace('"version": 1', '"version": 9'), exam)).toMatchObject({ ok: false, error: expect.stringContaining('newer') });
+    expect(readBackup('not json', exams)).toMatchObject({ ok: false });
+    expect(readBackup('{"a":1}', exams)).toMatchObject({ ok: false });
+    expect(readBackup(file.replace('"version": 2', '"version": 9'), exams)).toMatchObject({ ok: false, error: expect.stringContaining('newer') });
   });
   it('drops damaged results and plans but keeps the good ones', () => {
     const raw = JSON.parse(file);
     raw.results.push({ ...sampleResult, id: 'bad', sections: [{ ...sampleResult.sections[0], right: 99 }] }, null, 'x');
-    raw.plan.weeks[0].items[0].topicId = '__proto__';
-    expect(readBackup(JSON.stringify(raw), exam)).toMatchObject({ ok: true, skipped: 3, backup: { results: [{ id: 'sample' }], plan: null } });
+    raw.plans[0].weeks[0].items[0].topicId = '__proto__';
+    expect(readBackup(JSON.stringify(raw), exams)).toMatchObject({ ok: true, skipped: 3, backup: { results: [{ id: 'sample' }], plans: [] } });
+  });
+  it('still reads backups from before there were several exams', () => {
+    const old = JSON.stringify({ app: 'mock-analysis', version: 1, savedAt: '', results: [sampleResult], target: 150, plan });
+    expect(readBackup(old, exams)).toEqual({ ok: true, skipped: 0, backup: { results: [sampleResult], targets: { [exam.id]: 150 }, plans: [plan] } });
   });
 });

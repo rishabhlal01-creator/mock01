@@ -1,9 +1,10 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
-const inputClass = (invalid: boolean) =>
+const inputClass = (invalid: boolean, height = 'h-touch') =>
   cn(
-    'h-touch w-full min-w-0 rounded-sm border bg-surface px-3 text-base text-text shadow-well placeholder:text-text-subtle',
+    height,
+    'w-full min-w-0 rounded-sm border bg-surface px-3 text-base text-text shadow-well placeholder:text-text-subtle',
     'transition-colors duration-(--m-fast) hover:border-border-strong',
     invalid ? 'border-danger' : 'border-border',
   );
@@ -93,7 +94,7 @@ export function TextArea({
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-note` : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(inputClass(Boolean(error)), 'h-auto min-h-touch py-2.5 font-mono text-sm leading-relaxed')}
+        className={cn(inputClass(Boolean(error), 'min-h-touch'), 'shrink-0 py-2.5 font-mono text-sm leading-relaxed')}
       />
       {(error || hint) && (
         <p id={`${id}-note`} className={cn('text-xs', error ? 'text-danger' : 'text-text-subtle')}>

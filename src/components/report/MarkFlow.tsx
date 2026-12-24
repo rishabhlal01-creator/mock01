@@ -1,21 +1,23 @@
 import { markFlow } from '../../engine/insights';
-import type { Score } from '../../engine/score';
-import type { MarkingScheme } from '../../engine/types';
+import { markingOf, oneMarking, type Score } from '../../engine/score';
+import { OVERALL, type ExamConfig } from '../../engine/types';
 import { cn } from '../../lib/cn';
-import { formatChange, formatScore } from '../../lib/format';
+import { formatChange, formatPercent, formatScore } from '../../lib/format';
 import { Block } from './Block';
 
 const FILL = { max: 'bg-surface-sunken', skipped: 'bg-border-strong', wrong: 'bg-danger', penalty: 'bg-danger', score: 'bg-accent-solid' };
 
 /** A waterfall from full marks down to the score. Each bar starts where the last one ended. */
-export function MarkFlow({ score, marking }: { score: Score; marking: MarkingScheme }) {
-  const steps = markFlow(score, marking);
+export function MarkFlow({ score, exam }: { score: Score; exam: ExamConfig }) {
+  const steps = markFlow(score);
+  const one = oneMarking(exam);
+  const usual = markingOf(OVERALL, exam);
   const low = Math.min(0, ...steps.map((s) => s.after));
   const at = (v: number) => ((v - low) / (score.max - low)) * 100;
   const note: Record<string, string> = {
     skipped: `${score.skipped} questions`,
     wrong: `${score.wrong} questions`,
-    penalty: `${formatScore(-marking.wrong)} for each wrong answer`,
+    penalty: one ? `${formatScore(-one.wrong)} for each wrong answer` : `${formatPercent(-usual.wrong / usual.correct)} of each question's marks`,
   };
   return (
     <Block title="Where your marks went" note="Start at full marks and follow each loss down to your score.">
@@ -31,7 +33,7 @@ export function MarkFlow({ score, marking }: { score: Score; marking: MarkingSch
                 {note[s.key] && <span className="block text-xs text-text-subtle">{note[s.key]}</span>}
               </span>
               <span className={cn('text-right text-base max-sm:row-start-1 max-sm:col-start-2 sm:order-last', whole && 'font-semibold')}>
-                {whole ? formatScore(s.after) : s.amount === 0 ? '0' : formatChange(s.amount)}
+                {whole ? formatScore(s.after) : s.amount === 0 ? '0' : formatChange(Math.round(s.amount * 10) / 10)}
               </span>
               <span aria-hidden className="relative h-6 rounded-xs bg-surface-subtle max-sm:col-span-2">
                 <span

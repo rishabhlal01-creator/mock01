@@ -2,16 +2,19 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { exam } from '../src/config/exams';
-import { sampleResult } from '../src/config/sample';
+import { ibpsCsaMains as ibps } from '../src/config/exams/ibps-csa-mains';
+import { sscCglTier1 as exam } from '../src/config/exams/ssc-cgl-tier1';
+import { samples } from '../src/config/sample';
+import { chooseExam } from '../src/hooks/useExam';
 import { AddScreen } from '../src/screens/AddScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { PlanScreen } from '../src/screens/PlanScreen';
 import { ProgressScreen } from '../src/screens/ProgressScreen';
 import { ReportScreen } from '../src/screens/ReportScreen';
 import { makeBackup } from '../src/engine/backup';
-import { deleteResult, getTarget, listResults, savePlan, saveResult, saveTarget } from '../src/storage/db';
+import { deleteResult, getTargets, listResults, savePlan, saveResult, saveTarget } from '../src/storage/db';
 
+const sampleResult = samples[exam.id];
 const open = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -26,9 +29,10 @@ const open = (path: string) =>
 
 beforeEach(async () => {
   localStorage.clear();
-  for (const r of await listResults(exam.id)) await deleteResult(r.id);
-  await saveTarget(exam.id, null);
-  await savePlan(exam.id, null);
+  chooseExam(exam.id);
+  for (const r of await listResults()) await deleteResult(r.id);
+  for (const key of Object.keys(await getTargets())) await saveTarget(key, null);
+  for (const e of [exam, ibps]) await savePlan(e.id, null);
 });
 afterEach(cleanup);
 
@@ -96,13 +100,21 @@ describe('the report', () => {
     expect(screen.queryByRole('heading', { name: 'Topic map' })).toBeNull();
   });
 
+  it('names topics to work on before mistakes without a topic', async () => {
+    const english = sampleResult.sections.find((s) => s.sectionId === 'english')!;
+    await saveResult({ ...sampleResult, id: 'w1', sections: [{ ...english, right: 5, wrong: 15, topics: [{ topicId: 'idioms', right: 0, wrong: 2, skipped: 0 }] }] });
+    open('/report/w1');
+    const list = (await screen.findByRole('heading', { name: 'Work on these first' })).parentElement!;
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Idioms and phrases', 'English, topic not given']);
+  });
+
   it('remembers the target and shows a way to reach it', async () => {
     const user = userEvent.setup();
     await saveResult({ ...sampleResult, id: 't1' });
     open('/report/t1');
     await user.type(await screen.findByLabelText('Target score out of 200'), '140');
     expect(screen.getByText('One way to get there')).toBeInTheDocument();
-    expect(await getTarget(exam.id)).toBe(140);
+    expect((await getTargets())[exam.id]).toBe(140);
   });
 
   it('deletes after asking', async () => {
@@ -183,10 +195,113 @@ describe('step 2 screens', () => {
     const user = userEvent.setup();
     routes('/progress');
     expect(await screen.findByText('Nothing to compare yet')).toBeInTheDocument();
-    const file = new File([makeBackup({ results: [{ ...sampleResult, id: 'b1' }], target: 140, plan: null }, new Date(0))], 'backup.json', { type: 'application/json' });
+    const file = new File([makeBackup({ results: [{ ...sampleResult, id: 'b1' }], targets: { [exam.id]: 140 }, plans: [] }, new Date(0))], 'backup.json', { type: 'application/json' });
     await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, file);
     expect(await screen.findByText('Restored 1 result.')).toBeInTheDocument();
     expect(await listResults(exam.id)).toHaveLength(1);
-    expect(await getTarget(exam.id)).toBe(140);
+    expect((await getTargets())[exam.id]).toBe(140);
+  });
+});
+
+describe('choosing IBPS CSA Mains', () => {
+  const all = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/" element={<HomeScreen />} />
+          <Route path="/add" element={<AddScreen />} />
+          <Route path="/edit/:id" element={<AddScreen />} />
+          <Route path="/report/:id" element={<ReportScreen />} />
+          <Route path="/plan" element={<PlanScreen />} />
+          <Route path="/progress" element={<ProgressScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  const ibpsSample = samples[ibps.id];
+
+  it('switches the whole app, keeps each exam’s results apart, and remembers the choice', async () => {
+    const user = userEvent.setup();
+    await saveResult({ ...sampleResult, id: 's1', name: 'My SSC mock' });
+    await saveResult({ ...ibpsSample, id: 'i1', name: 'My bank mock' });
+    all('/');
+    expect(await screen.findByRole('heading', { name: 'My SSC mock' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'IBPS CSA Mains' }));
+    expect(screen.getByRole('heading', { name: 'My bank mock' })).toBeInTheDocument();
+    expect(screen.queryByText('My SSC mock')).toBeNull();
+    expect(screen.getByRole('row', { name: 'Total 160 200 125' })).toBeInTheDocument();
+    expect(localStorage.getItem('exam')).toBe(ibps.id);
+  });
+
+  it('gives an estimate from right and wrong, and the exact score once marks are added', async () => {
+    const user = userEvent.setup();
+    chooseExam(ibps.id);
+    all('/add');
+    expect(screen.queryByRole('radio', { name: 'Marks' })).toBeNull();
+    const reasoning = within(screen.getByRole('group', { name: 'Reasoning Ability' }));
+    await user.type(reasoning.getByLabelText('Right'), '20');
+    await user.type(reasoning.getByLabelText('Wrong'), '4');
+    expect(screen.getByText('about 29')).toBeInTheDocument();
+    await user.type(reasoning.getByLabelText('Marks'), '60');
+    expect(screen.getByText('20 right and 4 wrong give 18 to 39 marks')).toBeInTheDocument();
+    await user.clear(reasoning.getByLabelText('Marks'));
+    await user.type(reasoning.getByLabelText('Marks'), '27.75');
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(await screen.findByText('Score: 27.75 out of 60')).toBeInTheDocument();
+    expect(screen.queryByText('This score is an estimate')).toBeNull();
+    expect((await listResults(ibps.id))[0]).toMatchObject({ pattern: '2026', sections: [{ sectionId: 'reasoning', marks: 27.75 }] });
+  });
+
+  it('follows an older paper when its year is chosen', async () => {
+    const user = userEvent.setup();
+    chooseExam(ibps.id);
+    all('/add');
+    const quant = within(screen.getByRole('group', { name: 'Quantitative Aptitude' }));
+    expect(quant.getByLabelText('Questions')).toHaveValue('40');
+    await user.selectOptions(screen.getByLabelText('Paper pattern'), '2025');
+    expect(quant.getByLabelText('Questions')).toHaveValue('35');
+    expect(quant.getByLabelText('Minutes used')).toHaveAttribute('placeholder', 'of 30');
+  });
+
+  it('sets the target from an official cut-off, and warns about a section below its minimum', async () => {
+    const user = userEvent.setup();
+    chooseExam(ibps.id);
+    await saveResult({ ...ibpsSample, id: 'i2' });
+    all('/report/i2');
+    await user.selectOptions(await screen.findByLabelText('State you applied for'), 'Uttar Pradesh');
+    await user.selectOptions(screen.getByLabelText('Category'), 'General (UR)');
+    await user.click(screen.getByRole('button', { name: 'Use as my target' }));
+    expect(screen.getByLabelText('Target score out of 200')).toHaveValue('84.5');
+    await user.type(screen.getByLabelText('Quant, out of 50'), '20');
+    expect(screen.getByText(/Below your minimum in Quantitative Aptitude \(by 1.5\)/)).toBeInTheDocument();
+    expect(await getTargets()).toEqual({ [ibps.id]: 84.5, [`${ibps.id}/quantitative-aptitude`]: 20 });
+  });
+
+  it('opens a report of the other exam from a link, and moves the app there', async () => {
+    await saveResult({ ...ibpsSample, id: 'i3', name: 'Linked' });
+    all('/report/i3');
+    expect(await screen.findByRole('heading', { name: /Linked/ })).toBeInTheDocument();
+    expect(localStorage.getItem('exam')).toBe(ibps.id);
+  });
+
+  it('keeps a half-filled form for each exam', async () => {
+    const user = userEvent.setup();
+    all('/add');
+    await user.type(screen.getAllByLabelText('Right')[0], '18');
+    await user.click(screen.getByRole('radio', { name: 'IBPS CSA Mains' }));
+    expect(screen.getAllByLabelText('Right')[0]).toHaveValue('');
+    await user.type(screen.getAllByLabelText('Right')[0], '9');
+    await user.click(screen.getByRole('radio', { name: 'SSC CGL Tier 1' }));
+    expect(screen.getAllByLabelText('Right')[0]).toHaveValue('18');
+  });
+
+  it('restores a backup with both exams', async () => {
+    const user = userEvent.setup();
+    all('/progress');
+    await screen.findByText('Nothing to compare yet');
+    const file = new File([makeBackup({ results: [{ ...sampleResult, id: 'b1' }, { ...ibpsSample, id: 'b2' }], targets: { [ibps.id]: 90 }, plans: [] }, new Date(0))], 'b.json', { type: 'application/json' });
+    await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, file);
+    expect(await screen.findByText('Restored 2 results in SSC CGL Tier 1 and IBPS CSA Mains.')).toBeInTheDocument();
+    expect(await listResults(ibps.id)).toHaveLength(1);
+    expect(await getTargets()).toEqual({ [ibps.id]: 90 });
   });
 });

@@ -1,5 +1,7 @@
 import type { ExamConfig } from '../../engine/types';
 
+const marking = { correct: 2, wrong: -0.5 };
+
 /**
  * Pattern, topics and preparation tips.
  *
@@ -10,7 +12,10 @@ import type { ExamConfig } from '../../engine/types';
 export const sscCglTier1: ExamConfig = {
   id: 'ssc-cgl-tier1',
   name: 'SSC CGL Tier 1',
-  marking: { correct: 2, wrong: -0.5 },
+  fullAttempt: 0.8,
+  rules: ['A wrong answer loses 0.5 marks.', 'Each section has its own 15 minutes, and you can’t go back to it.'],
+  targetNote: 'Past cut-offs for your category and post are a good guide.',
+  realExamNote: 'Use your raw marks from the answer key. Normalised marks can be different.',
   sections: [
     {
       id: 'reasoning',
@@ -20,6 +25,7 @@ export const sscCglTier1: ExamConfig = {
       icon: 'reasoning',
       questionCount: 25,
       durationMinutes: 15,
+      marking,
       method: {
         practise: 'Solve 40 past questions of this type without a clock. Write the rule next to each one.',
         timed: 'Do 15 questions in 9 minutes. Aim for 13 right.',
@@ -49,6 +55,7 @@ export const sscCglTier1: ExamConfig = {
       icon: 'awareness',
       questionCount: 25,
       durationMinutes: 15,
+      marking,
       method: {
         practise: 'Answer 50 past questions, and add every miss to a one-page note.',
         timed: 'Do 25 questions in 8 minutes. Leave what you don’t know.',
@@ -74,6 +81,7 @@ export const sscCglTier1: ExamConfig = {
       icon: 'maths',
       questionCount: 25,
       durationMinutes: 15,
+      marking,
       method: {
         practise: 'Solve 40 past questions, easy ones first, and note each formula you needed.',
         timed: 'Do 12 questions in 10 minutes. Skip any that takes over a minute.',
@@ -104,6 +112,7 @@ export const sscCglTier1: ExamConfig = {
       icon: 'language',
       questionCount: 25,
       durationMinutes: 15,
+      marking,
       method: {
         practise: 'Do 40 past questions. For each miss, write the rule or the word’s meaning.',
         timed: 'Do 20 questions in 8 minutes. Aim for 17 right.',

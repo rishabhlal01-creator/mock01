@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowRight, ClipboardPaste, FileSpreadsheet, ListChecks, TriangleAlert } from 'lucide-react';
-import { exam } from '../config/exams';
-import { draftFrom, emptyDraft, readDraft, today, type Draft, type SectionDraft } from '../engine/draft';
-import { minutesAllowed, overall } from '../engine/score';
-import { OVERALL, type Result } from '../engine/types';
+import { exams, findExam } from '../config/exams';
+import { changePattern, draftFrom, emptyDraft, readDraft, today, type Draft, type SectionDraft } from '../engine/draft';
+import { minutesAllowed, oneMarking, overall, scoreDoubt, sectionMarks, fullMarks, withPattern } from '../engine/score';
+import { OVERALL, type ExamConfig, type Result } from '../engine/types';
+import { chooseExam, useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
+import { cn } from '../lib/cn';
 import { formatScore } from '../lib/format';
 import { isPersistent, saveResult } from '../storage/db';
-import { Field, NumberField } from '../components/form/Fields';
+import { Field, NumberField, SelectField } from '../components/form/Fields';
 import { TopicsEditor } from '../components/form/TopicsEditor';
 import { AnswersImport, SheetImport, TextImport, type Source } from '../components/import/Importers';
 import { fillDraft, type Imported } from '../importers/types';
@@ -19,20 +21,20 @@ import { Segmented } from '../components/ui/Segmented';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/State';
 
-/** What was typed but not saved yet, so a refresh loses nothing. */
-const KEPT = 'unsaved-result';
-function kept(): Draft | null {
+/** What was typed but not saved yet, for each exam, so a refresh or a switch loses nothing. */
+const keptKey = (exam: ExamConfig) => (exam === exams[0] ? 'unsaved-result' : `unsaved-result:${exam.id}`);
+function kept(exam: ExamConfig): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Draft | null;
+    const d = JSON.parse(localStorage.getItem(keptKey(exam)) ?? 'null') as Draft | null;
     return d && { ...emptyDraft(exam), ...d };
   } catch {
     return null;
   }
 }
-function keep(d: Draft | null) {
+function keep(d: Draft | null, exam: ExamConfig) {
   try {
-    if (d) localStorage.setItem(KEPT, JSON.stringify(d));
-    else localStorage.removeItem(KEPT);
+    if (d) localStorage.setItem(keptKey(exam), JSON.stringify(d));
+    else localStorage.removeItem(keptKey(exam));
   } catch {
     /* storage may be blocked; the form still works */
   }
@@ -40,16 +42,24 @@ function keep(d: Draft | null) {
 
 export function AddScreen() {
   const { id } = useParams();
+  const exam = useExam();
   const { state } = useResults();
-  if (!id) return <Form key="new" />;
-  if (state.status === 'loading') {
+  const existing = id && state.status === 'ready' ? state.all.find((r) => r.id === id) : undefined;
+
+  // Editing a result of the other exam moves the app there.
+  const other = existing && existing.examId !== exam.id && findExam(existing.examId);
+  useEffect(() => {
+    if (other) chooseExam(other.id);
+  }, [other]);
+
+  if (!id) return <Form key={exam.id} exam={exam} />;
+  if (state.status === 'loading' || other) {
     return (
       <AppShell width="narrow" dock={false}>
         <Skeleton className="h-96" />
       </AppShell>
     );
   }
-  const existing = state.status === 'ready' ? state.results.find((r) => r.id === id) : undefined;
   if (!existing) {
     return (
       <AppShell>
@@ -65,12 +75,12 @@ export function AddScreen() {
       </AppShell>
     );
   }
-  return <Form key={id} existing={existing} />;
+  return <Form key={id} exam={exam} existing={existing} />;
 }
 
-function Form({ existing }: { existing?: Result }) {
+function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
   const navigate = useNavigate();
-  const [restored] = useState(() => (existing ? null : kept()));
+  const [restored] = useState(() => (existing ? null : kept(exam)));
   const [draft, setDraft] = useState<Draft>(() => (existing ? draftFrom(existing, exam) : (restored ?? emptyDraft(exam))));
   const [showRestored, setShowRestored] = useState(restored !== null);
   const [tried, setTried] = useState(false);
@@ -82,14 +92,17 @@ function Form({ existing }: { existing?: Result }) {
 
   useEffect(() => void isPersistent().then(setSaves), []);
 
-  const { errors, sections, fields } = useMemo(() => readDraft(draft, exam), [draft]);
+  const { errors, sections, fields } = useMemo(() => readDraft(draft, exam), [draft, exam]);
+  /** The version of the paper this test followed. */
+  const paper = withPattern(exam, draft.pattern);
+  const one = oneMarking(paper);
   // Before the first try, show only problems with something already typed, never "needed".
   const shown = Object.fromEntries(Object.entries(errors).filter(([k, v]) => tried || !(v.startsWith('Needed') || v.startsWith('How many') || k === 'sections')));
 
   const change = (patch: Partial<Draft>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
-    if (!existing) keep(next);
+    if (!existing) keep(next, exam);
   };
   const changeSection = (id: string, patch: Partial<SectionDraft>) =>
     change({ sections: { ...draft.sections, [id]: { ...draft.sections[id], ...patch } } });
@@ -115,7 +128,7 @@ function Form({ existing }: { existing?: Result }) {
     const result: Result = { id: existing?.id ?? crypto.randomUUID(), createdAt: existing?.createdAt ?? Date.now(), ...fields, sections };
     try {
       await saveResult(result);
-      keep(null);
+      if (!existing) keep(null, exam);
       navigate(`/report/${result.id}`, { replace: Boolean(existing) });
     } catch {
       setFailed(true);
@@ -124,10 +137,12 @@ function Form({ existing }: { existing?: Result }) {
 
   const ids = draft.scope === 'overall' ? [OVERALL] : exam.sections.map((s) => s.id);
   const withTopics = draft.scope === 'sections' ? sections.filter((s) => s.right + s.wrong <= s.total) : [];
-  const score = overall({ sections }, exam.marking);
+  const test = { sections, pattern: draft.pattern };
+  const score = overall(test, exam);
+  const doubt = scoreDoubt(test, exam);
 
   return (
-    <AppShell width="narrow" dock={false}>
+    <AppShell width="narrow" dock={false} examSwitch={!existing}>
       <PageHeader kicker={existing ? 'Edit your' : 'Add your'} title={`${exam.name} result`} description="From any mock platform, or the real exam. It takes about a minute." />
 
       <form
@@ -156,7 +171,7 @@ function Form({ existing }: { existing?: Result }) {
                 variant="ghost"
                 onClick={() => {
                   setDraft(emptyDraft(exam));
-                  keep(null);
+                  keep(null, exam);
                   setShowRestored(false);
                 }}
               >
@@ -181,8 +196,17 @@ function Form({ existing }: { existing?: Result }) {
               )}
               <Field label="Name (optional)" placeholder={draft.kind === 'mock' ? 'Such as Full mock 12' : 'Such as Shift 2'} value={draft.name} onChange={(name) => change({ name })} maxLength={60} />
               <Field label="Date" type="date" max={today()} value={draft.date} error={shown.date} onChange={(date) => change({ date })} />
+              {exam.pattern && (
+                <SelectField label="Paper pattern" value={draft.pattern} onChange={(pattern) => change(changePattern(draft, pattern, exam))}>
+                  {[exam.pattern, ...(exam.older ?? [])].map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
             </div>
-            {draft.kind === 'real' && <p className="text-sm text-text-muted">Use your raw marks from the answer key. Normalised marks can be different.</p>}
+            {draft.kind === 'real' && <p className="text-sm text-text-muted">{exam.realExamNote}</p>}
           </Block>
 
           <Block title="Fill in faster (optional)" note="Bring in your numbers, then check them below before saving.">
@@ -222,16 +246,19 @@ function Form({ existing }: { existing?: Result }) {
                   { value: 'overall', label: 'Totals only' },
                 ]}
               />
-              <Segmented
-                label="Which numbers do you have?"
-                value={draft.method}
-                onChange={(method) => change({ method })}
-                options={[
-                  { value: 'counts', label: 'Right and wrong' },
-                  { value: 'marks', label: 'Marks' },
-                ]}
-              />
+              {one && (
+                <Segmented
+                  label="Which numbers do you have?"
+                  value={draft.method}
+                  onChange={(method) => change({ method })}
+                  options={[
+                    { value: 'counts', label: 'Right and wrong' },
+                    { value: 'marks', label: 'Marks' },
+                  ]}
+                />
+              )}
             </div>
+            {!one && <p className="text-sm text-text-muted">Some questions carry 2 marks and some 1, so add your marks too if your result page shows them. Without them the score is an estimate.</p>}
             {shown.sections && (
               <p role="alert" tabIndex={-1} className="rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
                 {shown.sections}.
@@ -240,17 +267,19 @@ function Form({ existing }: { existing?: Result }) {
             <div className="flex flex-col divide-y divide-border">
               {ids.map((id) => {
                 const s = draft.sections[id];
+                const section = paper.sections.find((x) => x.id === id);
                 const field = (key: keyof SectionDraft, label: string, placeholder = '') => (
                   <NumberField label={label} placeholder={placeholder} value={s[key]} error={shown[`${id}.${key}`]} onChange={(v) => changeSection(id, { [key]: v })} />
                 );
                 return (
                   <fieldset key={id} className="min-w-0 py-5 first:pt-0 last:pb-0">
-                    <legend className="float-left mb-3 w-full text-base font-medium">{id === OVERALL ? 'Whole test' : exam.sections.find((x) => x.id === id)!.name}</legend>
-                    <div className="clear-both grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {draft.method === 'counts' ? (
+                    <legend className="float-left mb-3 w-full text-base font-medium">{section?.name ?? 'Whole test'}</legend>
+                    <div className={cn('clear-both grid grid-cols-2 gap-3', one ? 'sm:grid-cols-4' : 'sm:grid-cols-5')}>
+                      {!one || draft.method === 'counts' ? (
                         <>
                           {field('right', 'Right')}
                           {field('wrong', 'Wrong')}
+                          {!one && field('marks', 'Marks', `of ${formatScore(section ? sectionMarks(section) : fullMarks(paper))}`)}
                         </>
                       ) : (
                         <>
@@ -258,14 +287,14 @@ function Form({ existing }: { existing?: Result }) {
                           {field('attempted', 'Attempted')}
                         </>
                       )}
-                      {field('minutes', 'Minutes used', `of ${minutesAllowed(id, exam)}`)}
+                      {field('minutes', 'Minutes used', `of ${minutesAllowed(id, paper)}`)}
                       {field('total', 'Questions')}
                     </div>
                   </fieldset>
                 );
               })}
             </div>
-            <p className="text-xs text-text-subtle">Skipped and unseen questions are worked out for you. Minutes are optional.</p>
+            <p className="text-xs text-text-subtle">Skipped and unseen questions are worked out for you. Minutes{!one && ' and marks'} are optional.</p>
           </Block>
 
           {withTopics.length > 0 && (
@@ -273,7 +302,7 @@ function Form({ existing }: { existing?: Result }) {
               title="Topics (optional)"
               note="This is what shows you what to study. Short on time? Fill in only the ones you got wrong or skipped."
             >
-              <TopicsEditor exam={exam} sections={withTopics} draft={draft} errors={shown} onChange={(topicId, value) => change({ topics: { ...draft.topics, [topicId]: value } })} />
+              <TopicsEditor exam={paper} sections={withTopics} draft={draft} errors={shown} onChange={(topicId, value) => change({ topics: { ...draft.topics, [topicId]: value } })} />
             </Block>
           )}
 
@@ -290,9 +319,9 @@ function Form({ existing }: { existing?: Result }) {
           </Block>
         </div>
 
-      {importing === 'text' && <TextImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
-      {importing === 'answers' && <AnswersImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
-      {importing === 'sheet' && <SheetImport exam={exam} onClose={() => setImporting(null)} onDone={fill} />}
+      {importing === 'text' && <TextImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
+      {importing === 'answers' && <AnswersImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
+      {importing === 'sheet' && <SheetImport exam={paper} onClose={() => setImporting(null)} onDone={fill} />}
         <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-8 pb-4 fade-bottom">
           <div className="pointer-events-auto relative flex items-center gap-4 rounded-full p-2 pl-6 shadow-e2 glass-float glass-edge">
             <p className="min-w-0 flex-1 text-sm" aria-live="polite">
@@ -302,9 +331,9 @@ function Form({ existing }: { existing?: Result }) {
                 <span className="text-danger">Check the marked fields</span>
               ) : sections.length > 0 ? (
                 <>
-                  Score <span className="text-base font-semibold">{formatScore(score.score)}</span>
+                  Score <span className="text-base font-semibold">{doubt ? `about ${formatScore(Math.round(score.score))}` : formatScore(score.score)}</span>
                   <span className="text-text-muted"> / {formatScore(score.max)}</span>
-                  <span className="text-text-muted max-sm:hidden">. Does it match your result page?</span>
+                  <span className="text-text-muted max-sm:hidden">{doubt ? '. Add your marks for the exact score' : '. Does it match your result page?'}</span>
                 </>
               ) : (
                 <span className="text-text-muted">Your score will show here</span>

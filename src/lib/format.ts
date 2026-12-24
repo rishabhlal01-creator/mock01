@@ -10,6 +10,9 @@ export function formatScore(n: number): string {
   return n < 0 && s !== '0' ? `−${s}` : s;
 }
 
+/** Marks lost or gained, to one decimal: averages don't deserve more. */
+export const formatMarks = (n: number) => formatScore(Math.round(n * 10) / 10);
+
 /** A signed change: 7.5 → "+7.5", -2 → "−2" */
 export function formatChange(n: number): string {
   return n > 0 ? `+${formatScore(n)}` : formatScore(n);

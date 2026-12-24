@@ -1,5 +1,5 @@
-import { overall, scoreOf } from './score';
-import type { ExamConfig, MarkingScheme, Result } from './types';
+import { markingOf, overall, scoreOf, withPattern } from './score';
+import type { ExamConfig, Result } from './types';
 
 const byDate = (a: Result, b: Result) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
 
@@ -19,7 +19,7 @@ export function sectionLines(results: Result[], exam: ExamConfig): SectionLine[]
       r.sections
         .filter((s) => s.sectionId === sec.id)
         .map((s) => {
-          const score = scoreOf(s, exam.marking);
+          const score = scoreOf(s, markingOf(s.sectionId, withPattern(exam, r.pattern)));
           return { date: r.date, name: r.name, percent: score.score / score.max };
         }),
     ),
@@ -34,7 +34,7 @@ export interface PlatformRow {
 }
 
 /** Average result on each platform, most used first. */
-export function platforms(results: Result[], m: MarkingScheme): PlatformRow[] {
+export function platforms(results: Result[], exam: ExamConfig): PlatformRow[] {
   const groups = new Map<string, { name: string; list: Result[] }>();
   for (const r of results) {
     const name = r.kind === 'real' ? 'Real exam' : r.platform || 'Platform not given';
@@ -45,7 +45,7 @@ export function platforms(results: Result[], m: MarkingScheme): PlatformRow[] {
   }
   return [...groups.values()]
     .map(({ name, list }) => {
-      const scores = list.map((r) => overall(r, m));
+      const scores = list.map((r) => overall(r, exam));
       const mean = (f: (s: (typeof scores)[number]) => number) => scores.reduce((n, s) => n + f(s), 0) / scores.length;
       return { name, tests: list.length, percent: mean((s) => s.score / s.max), accuracy: mean((s) => s.accuracy) };
     })

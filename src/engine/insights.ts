@@ -1,4 +1,4 @@
-import { minutesAllowed, overall, scoreOf, sectionLabel, type Score } from './score';
+import { lossMarking, markingOf, minutesAllowed, overall, scoreOf, sectionLabel, sectionMarks, withPattern, type Score } from './score';
 import type { ExamConfig, MarkingScheme, Result, SectionResult, Topic } from './types';
 
 /* ------------------------------- Diagnosis ------------------------------- */
@@ -15,22 +15,22 @@ export interface Diagnosis {
 /** Cut points for the profiles. Chosen by judgement, kept here so they are easy to tune. */
 const GOOD_ACCURACY = 0.85;
 const LOW_ACCURACY = 0.7;
-const FULL_ATTEMPT = 0.8;
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Names the main thing holding the score back: speed, accuracy or knowledge. */
 export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
-  const s = overall(r, exam.marking);
-  const allowed = r.sections.reduce((n, x) => n + minutesAllowed(x.sectionId, exam), 0);
+  const s = overall(r, exam);
+  const allowed = r.sections.reduce((n, x) => n + minutesAllowed(x.sectionId, withPattern(exam, r.pattern)), 0);
+  const marks = (n: number) => Math.round(n * 10) / 10;
   const spare = s.minutes === null ? 0 : Math.max(0, Math.round(allowed - s.minutes));
   const spareText = spare >= 3 ? ` You also had about ${plural(spare, 'minute')} left.` : '';
 
   if (s.attempted === 0) {
     return { profile: 'basics', title: 'Nothing was attempted', detail: 'Add a test with some answers to see what to work on.' };
   }
-  if (s.accuracy >= GOOD_ACCURACY && s.attemptRate >= FULL_ATTEMPT) {
+  if (s.accuracy >= GOOD_ACCURACY && s.attemptRate >= exam.fullAttempt) {
     return {
       profile: 'strong',
       title: 'Strong all round. Now polish',
@@ -44,11 +44,11 @@ export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
       detail: `${pct(s.accuracy)} of what you attempted was right, but ${plural(s.skipped, 'question')} went unanswered.${spareText} Your answers are good. Work on speed, and on attempting more.`,
     };
   }
-  if (s.accuracy < LOW_ACCURACY && s.attemptRate >= FULL_ATTEMPT) {
+  if (s.accuracy < LOW_ACCURACY && s.attemptRate >= exam.fullAttempt) {
     return {
       profile: 'rushed',
       title: 'Attempting a lot, losing too many',
-      detail: `You attempted ${pct(s.attemptRate)}, but only ${pct(s.accuracy)} was right. Wrong answers took away ${-s.wrong * exam.marking.wrong} marks. Slow down, and leave the ones you can't narrow down.`,
+      detail: `You attempted ${pct(s.attemptRate)}, but only ${pct(s.accuracy)} was right. Wrong answers took away ${marks(s.lost.penalty)} marks. Slow down, and leave the ones you can't narrow down.`,
     };
   }
   if (s.accuracy < LOW_ACCURACY) {
@@ -61,7 +61,7 @@ export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
   return {
     profile: 'accuracy',
     title: 'Close. Turn wrong answers into right ones',
-    detail: `${plural(s.wrong, 'wrong answer')} cost you ${s.wrong * (exam.marking.correct - exam.marking.wrong)} marks in all: the marks you missed plus the penalty.${spareText}`,
+    detail: `${plural(s.wrong, 'wrong answer')} cost you ${marks(s.lost.wrong + s.lost.penalty)} marks in all: the marks you missed plus the penalty.${spareText}`,
   };
 }
 
@@ -76,10 +76,8 @@ export interface LossStep {
   after: number;
 }
 
-export function markFlow(s: Score, m: MarkingScheme): LossStep[] {
-  const skipped = s.skipped * m.correct;
-  const missed = s.wrong * m.correct;
-  const penalty = -s.wrong * m.wrong;
+export function markFlow(s: Score): LossStep[] {
+  const { skipped, wrong: missed, penalty } = s.lost;
   return [
     { key: 'max', label: 'Full marks', amount: s.max, after: s.max },
     { key: 'skipped', label: 'Not attempted', amount: -skipped, after: s.max - skipped },
@@ -103,6 +101,10 @@ export interface Area {
   total: number;
   /** Marks lost here, penalty included. */
   lost: number;
+  /** The part of `lost` that came from wrong answers. */
+  lostToWrong: number;
+  /** What a mistake here cost, per question. */
+  marking: MarkingScheme;
   topic: Topic | null;
   /** False when the student entered only mistakes, so accuracy can't be known. */
   rightsKnown: boolean;
@@ -117,8 +119,12 @@ function rightsPlaced(s: SectionResult): boolean {
   return s.topics.reduce((n, t) => n + t.right, 0) === s.right;
 }
 
+const wrongMarks = (wrong: number, m: MarkingScheme) => lostMarks({ wrong, skipped: 0 }, m);
+
+/** `exam` must already be in the result's own pattern here and in `unplaced`. */
 function sectionArea(s: SectionResult, exam: ExamConfig): Area {
   const name = sectionLabel(s.sectionId, exam).name;
+  const marking = lossMarking(s, markingOf(s.sectionId, exam));
   const skipped = s.total - s.right - s.wrong;
   return {
     id: s.sectionId,
@@ -129,7 +135,9 @@ function sectionArea(s: SectionResult, exam: ExamConfig): Area {
     wrong: s.wrong,
     skipped,
     total: s.total,
-    lost: lostMarks({ wrong: s.wrong, skipped }, exam.marking),
+    lost: lostMarks({ wrong: s.wrong, skipped }, marking),
+    lostToWrong: wrongMarks(s.wrong, marking),
+    marking,
     topic: null,
     rightsKnown: true,
   };
@@ -139,10 +147,12 @@ function sectionArea(s: SectionResult, exam: ExamConfig): Area {
 export function topicAreas(results: Result[], exam: ExamConfig): Area[] {
   const map = new Map<string, Area>();
   for (const r of results) {
+    const e = withPattern(exam, r.pattern);
     for (const s of r.sections) {
-      const section = exam.sections.find((x) => x.id === s.sectionId);
+      const section = e.sections.find((x) => x.id === s.sectionId);
       if (!section) continue;
       const known = rightsPlaced(s);
+      const cost = lossMarking(s, section.marking);
       for (const t of s.topics) {
         const topic = section.topics.find((x) => x.id === t.topicId);
         if (!topic) continue;
@@ -156,6 +166,8 @@ export function topicAreas(results: Result[], exam: ExamConfig): Area[] {
           skipped: 0,
           total: 0,
           lost: 0,
+          lostToWrong: 0,
+          marking: cost,
           topic,
           rightsKnown: true,
         };
@@ -163,7 +175,8 @@ export function topicAreas(results: Result[], exam: ExamConfig): Area[] {
         a.wrong += t.wrong;
         a.skipped += t.skipped;
         a.total += t.right + t.wrong + t.skipped;
-        a.lost = lostMarks(a, exam.marking);
+        a.lost += lostMarks(t, cost);
+        a.lostToWrong += wrongMarks(t.wrong, cost);
         a.rightsKnown &&= known;
         map.set(topic.id, a);
       }
@@ -180,14 +193,16 @@ function unplaced(s: SectionResult, exam: ExamConfig): Area {
   const sum = (k: 'wrong' | 'skipped') => s.topics.reduce((n, t) => n + t[k], 0);
   const wrong = s.wrong - sum('wrong');
   const skipped = s.total - s.right - s.wrong - sum('skipped');
+  const whole = sectionArea(s, exam);
   return {
-    ...sectionArea(s, exam),
+    ...whole,
     name: `${sectionLabel(s.sectionId, exam).shortName}, topic not given`,
     right: 0,
     wrong,
     skipped,
     total: wrong + skipped,
-    lost: lostMarks({ wrong, skipped }, exam.marking),
+    lost: lostMarks({ wrong, skipped }, whole.marking),
+    lostToWrong: wrongMarks(wrong, whole.marking),
     rightsKnown: false,
   };
 }
@@ -197,7 +212,8 @@ function unplaced(s: SectionResult, exam: ExamConfig): Area {
  * for the rest, so every lost mark is counted even in a half-filled result.
  */
 export function areas(r: Result, exam: ExamConfig): Area[] {
-  const rest = r.sections.map((s) => (s.topics.length === 0 ? sectionArea(s, exam) : unplaced(s, exam)));
+  const e = withPattern(exam, r.pattern);
+  const rest = r.sections.map((s) => (s.topics.length === 0 ? sectionArea(s, e) : unplaced(s, e)));
   return [...topicAreas([r], exam), ...rest].filter((a) => a.lost > 0).sort(byLoss);
 }
 
@@ -224,7 +240,8 @@ export function topicMap(list: Area[]): Record<Quadrant, Area[]> {
 /* --------------------------- Gap, what-if, guesses --------------------------- */
 
 /** Marks gained if `right` questions in this area were right. Mistakes shrink in proportion. */
-export function gainFrom(a: Area, right: number, m: MarkingScheme): number {
+export function gainFrom(a: Area, right: number): number {
+  const m = a.marking;
   const misses = a.wrong + a.skipped;
   if (misses === 0) return 0;
   const next = Math.min(a.total, Math.max(0, right));
@@ -244,7 +261,7 @@ export interface GapStep {
  * The shortest realistic route to a target: work down the biggest losses,
  * asking for no more than half of the missed questions in each.
  */
-export function routeToTarget(list: Area[], gap: number, m: MarkingScheme): { steps: GapStep[]; covered: number } {
+export function routeToTarget(list: Area[], gap: number): { steps: GapStep[]; covered: number } {
   const steps: GapStep[] = [];
   let covered = 0;
   for (const area of list) {
@@ -254,7 +271,7 @@ export function routeToTarget(list: Area[], gap: number, m: MarkingScheme): { st
     let gain = 0;
     while (extra < limit && covered + gain < gap) {
       extra++;
-      gain = gainFrom(area, area.right + extra, m);
+      gain = gainFrom(area, area.right + extra);
     }
     if (extra > 0) steps.push({ area, extra, gain });
     covered += gain;
@@ -269,6 +286,31 @@ export function breakEven(m: MarkingScheme): number {
 
 export function guessNet(g: { total: number; right: number }, m: MarkingScheme): number {
   return g.right * m.correct + (g.total - g.right) * m.wrong;
+}
+
+/* ------------------------------ Section cut-offs ------------------------------ */
+
+export interface MinimumCheck {
+  sectionId: string;
+  name: string;
+  score: number;
+  /** The minimum, scaled when this test had fewer or more marks than the exam. */
+  need: number;
+  /** Marks above the minimum; negative when short. */
+  margin: number;
+}
+
+/** Each section against the minimum the student set for it, in marks of today's paper. */
+export function checkMinimums(r: Result, exam: ExamConfig, minimums: Record<string, number>): MinimumCheck[] {
+  const e = withPattern(exam, r.pattern);
+  return r.sections.flatMap((s) => {
+    const today = exam.sections.find((x) => x.id === s.sectionId);
+    const minimum = minimums[s.sectionId];
+    if (!today || !minimum) return [];
+    const { score, max } = scoreOf(s, markingOf(s.sectionId, e));
+    const need = (minimum / sectionMarks(today)) * max;
+    return [{ sectionId: s.sectionId, name: today.name, score, need, margin: score - need }];
+  });
 }
 
 /* --------------------------------- Progress --------------------------------- */
@@ -286,11 +328,11 @@ export interface TrendPoint {
 }
 
 /** One point per result, oldest first. Percentages keep tests of different lengths comparable. */
-export function trend(results: Result[], m: MarkingScheme): TrendPoint[] {
+export function trend(results: Result[], exam: ExamConfig): TrendPoint[] {
   return [...results]
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
     .map((r, i) => {
-      const s = overall(r, m);
+      const s = overall(r, exam);
       return {
         id: r.id,
         number: i + 1,
@@ -313,7 +355,7 @@ export function sectionTotals(results: Result[], exam: ExamConfig): { sectionId:
     return [
       {
         sectionId: sec.id,
-        score: scoreOf({ total: sum((s) => s.total), right: sum((s) => s.right), wrong: sum((s) => s.wrong), minutes: null }, exam.marking),
+        score: scoreOf({ total: sum((s) => s.total), right: sum((s) => s.right), wrong: sum((s) => s.wrong), minutes: null }, sec.marking),
       },
     ];
   });

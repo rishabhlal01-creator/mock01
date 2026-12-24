@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { exam, exams } from '../src/config/exams';
-import { sampleResult } from '../src/config/sample';
+import { exams } from '../src/config/exams';
+import { sscCglTier1 as exam } from '../src/config/exams/ssc-cgl-tier1';
+import { samples } from '../src/config/sample';
 import { draftFrom, emptyDraft, readDraft, today, type Draft } from '../src/engine/draft';
 import { areas, breakEven, diagnose, gainFrom, guessNet, markFlow, routeToTarget, sectionTotals, topicAreas, topicMap, trend } from '../src/engine/insights';
 import { fromMarks, overall } from '../src/engine/score';
 import { OVERALL, type Result } from '../src/engine/types';
 
-const m = exam.marking;
+const sampleResult = samples[exam.id];
+const m = exam.sections[0].marking;
 const make = (over: Partial<Result>): Result => ({ ...sampleResult, id: 'x', guesses: null, ...over });
 const whole = (right: number, wrong: number, minutes: number | null = null, total = 100) =>
   make({ sections: [{ sectionId: OVERALL, total, right, wrong, minutes, topics: [] }] });
@@ -22,12 +24,12 @@ describe('exam config', () => {
 
 describe('scoring', () => {
   it('adds up right, wrong and skipped with negative marking', () => {
-    expect(overall(whole(60, 20), m)).toMatchObject({ score: 110, max: 200, skipped: 20, accuracy: 0.75, attemptRate: 0.8 });
-    expect(overall(whole(0, 10), m).score).toBe(-5);
+    expect(overall(whole(60, 20), exam)).toMatchObject({ score: 110, max: 200, skipped: 20, accuracy: 0.75, attemptRate: 0.8 });
+    expect(overall(whole(0, 10), exam).score).toBe(-5);
   });
   it('knows total time only when every section has it', () => {
-    expect(overall(sampleResult, m).minutes).toBe(50);
-    expect(overall({ sections: [...sampleResult.sections.slice(1), { ...sampleResult.sections[0], minutes: null }] }, m).minutes).toBeNull();
+    expect(overall(sampleResult, exam).minutes).toBe(50);
+    expect(overall({ sections: [...sampleResult.sections.slice(1), { ...sampleResult.sections[0], minutes: null }] }, exam).minutes).toBeNull();
   });
   it('recovers right and wrong from marks and attempts, for every possible pair', () => {
     for (let right = 0; right <= 25; right++)
@@ -60,14 +62,14 @@ describe('diagnosis', () => {
 
 describe('where marks went', () => {
   it('steps from full marks down to exactly the score', () => {
-    const s = overall(sampleResult, m);
-    const flow = markFlow(s, m);
+    const s = overall(sampleResult, exam);
+    const flow = markFlow(s);
     expect(flow[0].after).toBe(200);
     expect(flow.at(-1)!.amount).toBe(s.score);
     expect(flow.slice(0, 4).reduce((n, x) => n + x.amount, 0)).toBe(s.score);
   });
   it('areas account for every lost mark', () => {
-    const s = overall(sampleResult, m);
+    const s = overall(sampleResult, exam);
     expect(areas(sampleResult, exam).reduce((n, a) => n + a.lost, 0)).toBe(s.max - s.score);
   });
   it('uses the section itself where topics are missing', () => {
@@ -111,18 +113,18 @@ describe('gap, what-if and guesses', () => {
   const list = areas(sampleResult, exam);
   it('gains exactly the lost marks when everything becomes right, and nothing when unchanged', () => {
     for (const a of list) {
-      expect(gainFrom(a, a.total, m), a.id).toBeCloseTo(a.lost);
-      expect(gainFrom(a, a.right, m), a.id).toBeCloseTo(0);
+      expect(gainFrom(a, a.total), a.id).toBeCloseTo(a.lost);
+      expect(gainFrom(a, a.right), a.id).toBeCloseTo(0);
     }
   });
   it('finds a route that closes the gap without asking for more than half of any area', () => {
-    const { steps, covered } = routeToTarget(list, 20, m);
+    const { steps, covered } = routeToTarget(list, 20);
     expect(covered).toBeGreaterThanOrEqual(20);
     for (const s of steps) expect(s.extra).toBeLessThanOrEqual(Math.ceil((s.area.wrong + s.area.skipped) / 2));
     expect(steps.reduce((n, s) => n + s.gain, 0)).toBeCloseTo(covered);
   });
   it('is honest when a target is out of reach', () => {
-    expect(routeToTarget(list, 1000, m).covered).toBeLessThan(1000);
+    expect(routeToTarget(list, 1000).covered).toBeLessThan(1000);
   });
   it('breaks even at one right guess in five', () => {
     expect(breakEven(m)).toBeCloseTo(0.2);
@@ -133,7 +135,7 @@ describe('gap, what-if and guesses', () => {
 
 describe('progress', () => {
   it('orders by test date, not by when it was entered', () => {
-    const t = trend([make({ id: 'late', date: '2026-03-01', createdAt: 1 }), make({ id: 'early', date: '2026-02-01', createdAt: 2 })], m);
+    const t = trend([make({ id: 'late', date: '2026-03-01', createdAt: 1 }), make({ id: 'early', date: '2026-02-01', createdAt: 2 })], exam);
     expect(t.map((p) => p.id)).toEqual(['early', 'late']);
   });
   it('totals sections and leaves out overall-only tests', () => {

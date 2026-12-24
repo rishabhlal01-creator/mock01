@@ -1,16 +1,17 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Download, TrendingDown, TrendingUp, Upload } from 'lucide-react';
-import { exam } from '../config/exams';
+import { exams } from '../config/exams';
 import { makeBackup, readBackup } from '../engine/backup';
 import { topicAreas, trend } from '../engine/insights';
 import { movers, platforms, sectionLines } from '../engine/progress';
 import { fullMarks } from '../engine/score';
 import { today } from '../engine/draft';
+import { chooseExam, useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
 import { download } from '../lib/download';
 import { formatChange, formatPercent } from '../lib/format';
-import { saveResult } from '../storage/db';
+import { savePlan, saveResult, saveTarget } from '../storage/db';
 import { Sparkline } from '../components/charts/Sparkline';
 import { Block } from '../components/report/Block';
 import { TopicLosses } from '../components/report/Topics';
@@ -24,7 +25,8 @@ import { EmptyState, ErrorState } from '../components/ui/State';
 const TrendChart = lazy(() => import('../components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 
 export function ProgressScreen() {
-  const { state, reload, setTarget, setPlan } = useResults();
+  const exam = useExam();
+  const { state, reload } = useResults();
   if (state.status === 'loading') {
     return (
       <AppShell>
@@ -39,17 +41,16 @@ export function ProgressScreen() {
       </AppShell>
     );
   }
-  const { results, target, plan } = state;
-  const m = exam.marking;
-  const points = trend(results, m);
+  const { results, target } = state;
+  const points = trend(results, exam);
   const max = fullMarks(exam);
   const lines = sectionLines(results, exam).filter((l) => l.points.length > 0);
   const moved = movers(results, exam);
-  const sites = platforms(results, m);
+  const sites = platforms(results, exam);
   const topics = topicAreas(results, exam);
 
   return (
-    <AppShell>
+    <AppShell examSwitch>
       <PageHeader kicker="Your progress in" title={exam.name} description={results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : undefined} />
       <div className="flex flex-col gap-6">
         {results.length === 0 ? (
@@ -130,7 +131,7 @@ export function ProgressScreen() {
                 </div>
               </Block>
             )}
-            <TopicLosses list={topics} marking={m} title="Marks lost by topic, all tests" />
+            <TopicLosses list={topics} exam={exam} title="Marks lost by topic, all tests" />
             {sites.length > 1 && (
               <Block title="By platform" note="Platforms differ in difficulty, so compare yourself on the same platform over time.">
                 <table className="w-full text-left text-sm">
@@ -157,21 +158,25 @@ export function ProgressScreen() {
             )}
           </>
         )}
-        <YourData count={results.length} onBackup={() => makeBackup({ results, target, plan }, new Date())} onRestored={(t, p) => {
-          if (t !== null) setTarget(t);
-          if (p) setPlan(p);
-          reload();
-        }} />
+        <YourData
+          count={state.all.length}
+          onBackup={() => makeBackup({ results: state.all, targets: state.targets, plans: Object.values(state.plans) }, new Date())}
+          onRestored={(examIds) => {
+            // Show what came back: move to its exam if the current one got nothing.
+            if (examIds.length > 0 && !examIds.includes(exam.id)) chooseExam(examIds[0]);
+            reload();
+          }}
+        />
       </div>
     </AppShell>
   );
 }
 
-function YourData({ count, onBackup, onRestored }: { count: number; onBackup: () => string; onRestored: (target: number | null, plan: Parameters<ReturnType<typeof useResults>['setPlan']>[0]) => void }) {
+function YourData({ count, onBackup, onRestored }: { count: number; onBackup: () => string; onRestored: (examIds: string[]) => void }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <Block id="data" title="Your data" note="Everything is saved only in this browser. Clearing browser data, or changing phone, loses it. Keep a backup file somewhere safe.">
+    <Block id="data" title="Your data" note="Everything is saved only in this browser. Clearing browser data, or changing phone, loses it. Keep a backup file somewhere safe. It holds all your exams.">
       <div className="flex flex-wrap gap-2">
         <Button icon={<Download size={16} aria-hidden />} disabled={count === 0} onClick={() => download(`mock-analysis-backup-${today()}.json`, onBackup(), 'application/json')}>
           Download backup
@@ -190,12 +195,15 @@ function YourData({ count, onBackup, onRestored }: { count: number; onBackup: ()
             const file = e.target.files?.[0];
             e.target.value = '';
             if (!file) return;
-            const r = readBackup(file.size > 20_000_000 ? '' : await file.text(), exam);
+            const r = readBackup(file.size > 20_000_000 ? '' : await file.text(), exams);
             if (!r.ok) return setMessage({ ok: false, text: r.error });
             for (const x of r.backup.results) await saveResult(x);
-            onRestored(r.backup.target, r.backup.plan);
+            for (const [key, value] of Object.entries(r.backup.targets)) await saveTarget(key, value);
+            for (const p of r.backup.plans) await savePlan(p.examId, p);
+            const from = exams.filter((x) => r.backup.results.some((y) => y.examId === x.id));
+            onRestored(from.map((x) => x.id));
             const n = r.backup.results.length;
-            setMessage({ ok: true, text: `Restored ${n} result${n === 1 ? '' : 's'}${r.skipped ? `. ${r.skipped} damaged one${r.skipped === 1 ? ' was' : 's were'} left out` : ''}.` });
+            setMessage({ ok: true, text: `Restored ${n} result${n === 1 ? '' : 's'}${from.length > 1 ? ` in ${from.map((x) => x.name).join(' and ')}` : ''}${r.skipped ? `. ${r.skipped} damaged one${r.skipped === 1 ? ' was' : 's were'} left out` : ''}.` });
           }}
         />
       </div>

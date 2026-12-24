@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import type { ExamConfig } from '../../engine/types';
+import { OVERALL, type ExamConfig } from '../../engine/types';
 import { markAnswers, readAnswers, type Marked } from '../../importers/answers';
 import { readSheet, template, toCsv } from '../../importers/sheet';
 import { readResultText } from '../../importers/text';
@@ -16,7 +16,8 @@ type Props = { exam: ExamConfig; onClose: () => void; onDone: (data: Imported, s
 
 /* ------------------------------ Result page text ------------------------------ */
 
-export function TextImport({ onClose, onDone }: Props) {
+export function TextImport({ exam, onClose, onDone }: Props) {
+  const [part, setPart] = useState<string>(OVERALL);
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   return (
@@ -31,7 +32,7 @@ export function TextImport({ onClose, onDone }: Props) {
           <Button
             variant="primary"
             onClick={() => {
-              const r = readResultText(text);
+              const r = readResultText(text, exam, part);
               if (r.ok) onDone(r.data, 'text');
               else setError(r.error);
             }}
@@ -45,8 +46,16 @@ export function TextImport({ onClose, onDone }: Props) {
         <ol className="list-decimal space-y-1 pl-5 text-sm text-text-muted">
           <li>On your result page, select all the text and copy it.</li>
           <li>Only have a screenshot? On most phones you can open the photo, then press and hold the text to copy it.</li>
-          <li>Paste it below. The overall numbers are read; add sections and topics afterwards.</li>
+          <li>Paste it below. If your platform has a page for each section, bring them in one at a time.</li>
         </ol>
+        <SelectField label="What does this text cover?" value={part} onChange={(v) => (setPart(v), setError(undefined))}>
+          <option value={OVERALL}>Whole test</option>
+          {exam.sections.map((s) => (
+            <option key={s.id} value={s.id}>
+              Only {s.name}
+            </option>
+          ))}
+        </SelectField>
         <TextArea
           label="Result page text"
           rows={8}
@@ -134,7 +143,9 @@ export function AnswersImport({ exam, onClose, onDone }: Props) {
             Paste your answers and the answer key. Letters or numbers both work, with or without question numbers: "1. A 2. C" or "AC-B…". Use - for a question you skipped.
           </p>
           <SelectField label="Which questions?" value={part} onChange={setPart}>
-            <option value="all">Whole test, in exam order ({exam.sections.reduce((n, s) => n + s.questionCount, 0)} questions)</option>
+            <option value="all">
+              Whole test: {exam.sections.map((s) => s.shortName).join(', ')} ({exam.sections.reduce((n, s) => n + s.questionCount, 0)})
+            </option>
             {exam.sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.questionCount})
@@ -206,10 +217,10 @@ export function SheetImport({ exam, onClose, onDone }: Props) {
   const [error, setError] = useState<string>();
   const templates = useMemo(
     () => [
-      { kind: 'topics' as const, label: 'Counts by topic', file: 'mock-analysis-topics.csv' },
-      { kind: 'questions' as const, label: 'One row per question', file: 'mock-analysis-questions.csv' },
+      { kind: 'topics' as const, label: 'Counts by topic', file: `${exam.id}-topics.csv` },
+      { kind: 'questions' as const, label: 'One row per question', file: `${exam.id}-questions.csv` },
     ],
-    [],
+    [exam.id],
   );
   const read = (content: string) => {
     const r = readSheet(content, exam);

@@ -2,7 +2,10 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { StudyPlan } from '../engine/plan';
 import type { Result } from '../engine/types';
 
-/** Everything stays in this browser: results, the target score and the study plan for each exam. */
+/**
+ * Everything stays in this browser. `targets` holds the target score for an
+ * exam under its id, and a section's own minimum under "exam/section".
+ */
 interface AnalysisDB extends DBSchema {
   results: { key: string; value: Result };
   targets: { key: string; value: number };
@@ -42,12 +45,12 @@ export async function saveResult(r: Result): Promise<void> {
   else memory.results.set(r.id, structuredClone(r));
 }
 
-/** All results for an exam, newest test first. */
-export async function listResults(examId: string): Promise<Result[]> {
+/** All results, or one exam's, newest test first. */
+export async function listResults(examId?: string): Promise<Result[]> {
   const d = await db();
   const all = d ? await d.getAll('results') : [...memory.results.values()];
   return all
-    .filter((r) => r.examId === examId)
+    .filter((r) => !examId || r.examId === examId)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 }
 
@@ -57,23 +60,25 @@ export async function deleteResult(id: string): Promise<void> {
   else memory.results.delete(id);
 }
 
-export async function getTarget(examId: string): Promise<number | null> {
+export async function getTargets(): Promise<Record<string, number>> {
   const d = await db();
-  return (d ? await d.get('targets', examId) : memory.targets.get(examId)) ?? null;
+  if (!d) return Object.fromEntries(memory.targets);
+  const [keys, values] = await Promise.all([d.getAllKeys('targets'), d.getAll('targets')]);
+  return Object.fromEntries(keys.map((k, i) => [k, values[i]]));
 }
 
-export async function saveTarget(examId: string, target: number | null): Promise<void> {
+export async function saveTarget(key: string, target: number | null): Promise<void> {
   const d = await db();
   if (target === null) {
-    if (d) await d.delete('targets', examId);
-    else memory.targets.delete(examId);
-  } else if (d) await d.put('targets', target, examId);
-  else memory.targets.set(examId, target);
+    if (d) await d.delete('targets', key);
+    else memory.targets.delete(key);
+  } else if (d) await d.put('targets', target, key);
+  else memory.targets.set(key, target);
 }
 
-export async function getPlan(examId: string): Promise<StudyPlan | null> {
+export async function getPlans(): Promise<StudyPlan[]> {
   const d = await db();
-  return (d ? await d.get('plans', examId) : memory.plans.get(examId)) ?? null;
+  return d ? d.getAll('plans') : [...memory.plans.values()];
 }
 
 export async function savePlan(examId: string, plan: StudyPlan | null): Promise<void> {

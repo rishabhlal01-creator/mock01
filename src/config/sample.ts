@@ -2,8 +2,7 @@ import type { Result } from '../engine/types';
 
 const t = (topicId: string, right: number, wrong: number, skipped: number) => ({ topicId, right, wrong, skipped });
 
-/** Made-up numbers for the "See a sample report" link. Never saved. */
-export const sampleResult: Result = {
+const sscCgl: Result = {
   id: 'sample',
   examId: 'ssc-cgl-tier1',
   kind: 'mock',
@@ -34,3 +33,39 @@ export const sampleResult: Result = {
     },
   ],
 };
+
+const ibpsCsa: Result = {
+  id: 'sample',
+  examId: 'ibps-csa-mains',
+  pattern: '2026',
+  kind: 'mock',
+  platform: 'Sample',
+  name: 'Sample mock',
+  date: '2026-12-10',
+  createdAt: 0,
+  rank: 1860,
+  takers: 11200,
+  percentile: 83.4,
+  guesses: { total: 10, right: 3 },
+  sections: [
+    {
+      sectionId: 'general-awareness', total: 40, right: 15, wrong: 8, marks: 16.25, minutes: 17,
+      topics: [t('banking', 4, 1, 2), t('finance', 1, 2, 2), t('national-news', 2, 2, 2), t('schemes', 2, 0, 2), t('people-awards', 2, 1, 1), t('sports', 1, 0, 1), t('places', 1, 1, 4), t('days-bodies', 2, 1, 3)],
+    },
+    {
+      sectionId: 'english', total: 40, right: 25, wrong: 6, minutes: 34,
+      topics: [t('reading', 11, 2, 3), t('cloze', 4, 1, 0), t('errors', 2, 2, 1), t('word-usage', 3, 0, 1), t('rearrangement', 0, 1, 2), t('connectors', 2, 0, 1), t('match-columns', 2, 0, 1), t('phrase', 1, 0, 0)],
+    },
+    {
+      sectionId: 'reasoning', total: 40, right: 20, wrong: 4, marks: 27.75, minutes: 35,
+      topics: [t('puzzles', 5, 0, 5), t('seating', 4, 1, 0), t('coding', 2, 0, 3), t('critical', 3, 2, 1), t('input-output', 1, 0, 3), t('data-sufficiency', 2, 0, 1), t('blood-relations', 1, 0, 2), t('directions', 0, 1, 1), t('syllogism', 1, 0, 0), t('word-number', 1, 0, 0)],
+    },
+    {
+      sectionId: 'quantitative-aptitude', total: 40, right: 16, wrong: 5, marks: 18.5, minutes: 35,
+      topics: [t('data-interpretation', 5, 1, 6), t('caselet', 1, 1, 3), t('number-series', 2, 1, 1), t('quadratic', 4, 0, 0), t('approximation', 3, 0, 0), t('quant-sufficiency', 0, 0, 2), t('percent-profit', 1, 1, 1), t('ratio-average', 0, 0, 2), t('time-work', 0, 1, 1), t('speed-distance', 0, 0, 2), t('mensuration-probability', 0, 0, 1)],
+    },
+  ],
+};
+
+/** Made-up numbers for the "See a sample" link of each exam. Never saved. */
+export const samples: Record<string, Result> = { [sscCgl.examId]: sscCgl, [ibpsCsa.examId]: ibpsCsa };

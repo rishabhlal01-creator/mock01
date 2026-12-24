@@ -3,7 +3,7 @@ import { OVERALL, type ExamConfig } from '../engine/types';
 
 /** What an importer managed to read. It only fills the form; the student checks it before saving. */
 export interface Imported {
-  sections: Record<string, { total: number; right: number; wrong: number; minutes?: number }>;
+  sections: Record<string, { total: number; right: number; wrong: number; marks?: number; minutes?: number }>;
   topics?: Record<string, { right: number; wrong: number; skipped: number }>;
   rank?: number;
   takers?: number;
@@ -23,10 +23,11 @@ export const fail = (error: string): ImportResult => ({ ok: false, error });
 export function fillDraft(d: Draft, data: Imported, exam: ExamConfig): Draft {
   const str = (n: number | undefined) => (n === undefined ? '' : String(n));
   const whole = OVERALL in data.sections;
-  const base = whole ? emptyDraft(exam) : d;
+  const blank = emptyDraft(exam, d.pattern).sections;
+  const base = whole ? { ...d, sections: blank } : d;
   const sections = { ...base.sections };
   for (const [id, s] of Object.entries(data.sections)) {
-    sections[id] = { ...emptyDraft(exam).sections[id], total: str(s.total), right: str(s.right), wrong: str(s.wrong), minutes: str(s.minutes) };
+    sections[id] = { ...blank[id], total: str(s.total), right: str(s.right), wrong: str(s.wrong), marks: str(s.marks), minutes: str(s.minutes) };
   }
   // Topics of the sections being replaced go; the rest stay.
   const replaced = new Set(exam.sections.filter((s) => s.id in data.sections).flatMap((s) => s.topics.map((t) => t.id)));

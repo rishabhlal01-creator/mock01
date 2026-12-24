@@ -1,4 +1,4 @@
-import { fromMarks } from './score';
+import { fromMarks, marksRange, oneMarking, withPattern } from './score';
 import { OVERALL, type ExamConfig, type Result, type SectionResult } from './types';
 
 /** Form values are kept as typed text, so half-finished input is never lost or "corrected". */
@@ -17,6 +17,8 @@ export interface TopicDraft {
 }
 export interface Draft {
   kind: 'mock' | 'real';
+  /** Which version of the paper; blank for exams with only one. */
+  pattern: string;
   platform: string;
   name: string;
   date: string;
@@ -41,11 +43,14 @@ export function today(now = new Date()): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-export function emptyDraft(exam: ExamConfig): Draft {
+/** A blank form for the exam, in one version of its paper. */
+export function emptyDraft(base: ExamConfig, pattern = base.pattern?.id ?? ''): Draft {
+  const exam = withPattern(base, pattern);
   const blank = (total: number): SectionDraft => ({ total: String(total), right: '', wrong: '', marks: '', attempted: '', minutes: '' });
   const all = exam.sections.reduce((n, s) => n + s.questionCount, 0);
   return {
     kind: 'mock',
+    pattern,
     platform: '',
     name: '',
     date: today(),
@@ -63,14 +68,14 @@ export function emptyDraft(exam: ExamConfig): Draft {
 
 /** Fills the form from a saved result, for editing. */
 export function draftFrom(r: Result, exam: ExamConfig): Draft {
-  const d = emptyDraft(exam);
+  const d = emptyDraft(exam, r.pattern);
   const str = (n: number | null) => (n === null ? '' : String(n));
   for (const s of r.sections) {
     d.sections[s.sectionId] = {
       total: str(s.total),
       right: str(s.right),
       wrong: str(s.wrong),
-      marks: '',
+      marks: str(s.marks ?? null),
       attempted: '',
       minutes: str(s.minutes),
     };
@@ -91,6 +96,15 @@ export function draftFrom(r: Result, exam: ExamConfig): Draft {
   };
 }
 
+/** Moves the form to another version of the paper. Question counts the student changed are left alone. */
+export function changePattern(d: Draft, pattern: string, exam: ExamConfig): Draft {
+  const [from, to] = [emptyDraft(exam, d.pattern), emptyDraft(exam, pattern)];
+  const sections = Object.fromEntries(
+    Object.entries(d.sections).map(([id, s]) => [id, s.total === from.sections[id]?.total ? { ...s, total: to.sections[id].total } : s]),
+  );
+  return { ...d, pattern, sections };
+}
+
 /** Keys are field paths such as "reasoning.right", "topics.reasoning" or "date". */
 export type Errors = Record<string, string>;
 
@@ -103,9 +117,13 @@ function num(text: string): number | null {
 /** Checks the form and turns it into section results. Problems are listed by field. */
 export function readDraft(
   d: Draft,
-  exam: ExamConfig,
+  base: ExamConfig,
   now = today(),
 ): { errors: Errors; sections: SectionResult[]; fields: Omit<Result, 'id' | 'createdAt' | 'sections'> } {
+  const exam = withPattern(base, d.pattern);
+  const one = oneMarking(exam);
+  // Marks and attempts give right and wrong only when every question is worth the same.
+  const method = one ? d.method : 'counts';
   const errors: Errors = {};
   const count = (path: string, text: string): number | null => {
     const n = num(text);
@@ -122,7 +140,7 @@ export function readDraft(
 
   for (const id of ids) {
     const s = d.sections[id];
-    const typed = d.method === 'counts' ? [s.right, s.wrong] : [s.marks, s.attempted];
+    const typed = method === 'counts' ? [s.right, s.wrong, one ? '' : s.marks] : [s.marks, s.attempted];
     const topicConfig = exam.sections.find((x) => x.id === id)?.topics ?? [];
     const hasTopics = topicConfig.some((t) => Object.values(d.topics[t.id] ?? {}).some((v) => v.trim()));
     // A blank section was simply not part of this test.
@@ -133,7 +151,7 @@ export function readDraft(
 
     let right: number | null = null;
     let wrong: number | null = null;
-    if (d.method === 'counts') {
+    if (method === 'counts') {
       right = count(`${id}.right`, s.right);
       wrong = count(`${id}.wrong`, s.wrong);
       if (right === null && !errors[`${id}.right`]) errors[`${id}.right`] = 'Needed. Use 0 if none';
@@ -144,13 +162,24 @@ export function readDraft(
       if (marks === null || Number.isNaN(marks)) errors[`${id}.marks`] = marks === null ? 'Needed' : 'Use a number';
       if (attempted === null && !errors[`${id}.attempted`]) errors[`${id}.attempted`] = 'Needed';
       if (marks !== null && !Number.isNaN(marks) && attempted !== null) {
-        const found = fromMarks(marks, attempted, exam.marking);
+        const found = fromMarks(marks, attempted, one!);
         if (found) ({ right, wrong } = found);
         else errors[`${id}.marks`] = `${s.marks} marks isn't possible from ${attempted} attempted. Check both numbers`;
       }
     }
     if (total !== null && right !== null && wrong !== null && right + wrong > total) {
-      errors[`${id}.${d.method === 'counts' ? 'wrong' : 'attempted'}`] = `That's ${right + wrong} attempted out of ${total}`;
+      errors[`${id}.${method === 'counts' ? 'wrong' : 'attempted'}`] = `That's ${right + wrong} attempted out of ${total}`;
+    }
+
+    // Where questions carry different marks, the real score is worth asking for, and can be checked.
+    const scored = one ? null : num(s.marks);
+    if (Number.isNaN(scored)) errors[`${id}.marks`] = 'Use a number';
+    else if (scored !== null && total !== null && right !== null && wrong !== null && right + wrong <= total) {
+      const { low, high } = marksRange(id, { total, right, wrong }, exam);
+      const text = (n: number) => String(Math.round(n * 100) / 100).replace('-', '−');
+      if (scored < low - 0.05 || scored > high + 0.05) {
+        errors[`${id}.marks`] = `${right} right and ${wrong} wrong give ${low === high ? text(low) : `${text(low)} to ${text(high)}`} marks`;
+      }
     }
 
     const minutes = num(s.minutes);
@@ -169,7 +198,7 @@ export function readDraft(
         const placed = topics.reduce((n, t) => n + t[k], 0);
         if (have.skipped >= 0 && placed > have[k]) errors[`topics.${id}`] ??= `Topics add up to ${placed} ${k}, but this section has ${have[k]}`;
       }
-      sections.push({ sectionId: id, total, right, wrong, minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
+      sections.push({ sectionId: id, total, right, wrong, ...(scored !== null && !Number.isNaN(scored) && { marks: scored }), minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
     }
   }
   if (sections.length === 0 && Object.keys(errors).length === 0) {
@@ -203,6 +232,7 @@ export function readDraft(
     sections,
     fields: {
       examId: exam.id,
+      ...(d.pattern && { pattern: d.pattern }),
       kind: d.kind,
       platform: d.kind === 'real' ? '' : d.platform.trim(),
       name: d.name.trim() || fallback,

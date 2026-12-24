@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, RefreshCw, Settings2 } from 'lucide-react';
-import { exam } from '../config/exams';
 import { addDays, daysBetween } from '../engine/dates';
 import { today } from '../engine/draft';
 import { buildPlan, currentWeek, findTopic, planProgress, priorities, STEPS, stepText, type PlanPrefs, type PlanWeek, type Step, type StudyPlan } from '../engine/plan';
-import { OVERALL, type Result } from '../engine/types';
+import { OVERALL, type ExamConfig, type Result } from '../engine/types';
+import { useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
 import { cn } from '../lib/cn';
 import { formatDay, formatScore, formatShortDay } from '../lib/format';
@@ -21,6 +21,12 @@ import { EmptyState, ErrorState } from '../components/ui/State';
 const STEP_NAME: Record<Step, string> = { learn: 'Learn', practise: 'Practise', timed: 'Timed set', revise: 'Revise' };
 
 export function PlanScreen() {
+  const exam = useExam();
+  // A fresh start for each exam, so a half-changed plan never carries over.
+  return <PlanFor key={exam.id} exam={exam} />;
+}
+
+function PlanFor({ exam }: { exam: ExamConfig }) {
   const { state, reload, setPlan } = useResults();
   const [editing, setEditing] = useState(false);
 
@@ -42,8 +48,8 @@ export function PlanScreen() {
   const usable = results.filter((r) => !r.sections.some((s) => s.sectionId === OVERALL));
   if (usable.length === 0) {
     return (
-      <AppShell>
-        <PageHeader kicker="Your" title="Study plan" />
+      <AppShell examSwitch>
+        <PageHeader kicker="Your" title="Study plan" description={`For ${exam.name}`} />
         <Card>
           <EmptyState
             icon={<CalendarDays size={22} aria-hidden />}
@@ -69,13 +75,13 @@ export function PlanScreen() {
   };
   if (!plan || editing) {
     return (
-      <AppShell width="narrow">
-        <PageHeader kicker={plan ? 'Change your' : 'Make your'} title="Study plan" description="Built from your results. You can change it at any time." />
+      <AppShell width="narrow" examSwitch={!plan}>
+        <PageHeader kicker={plan ? 'Change your' : 'Make your'} title="Study plan" description={`Built from your ${exam.name} results. You can change it at any time.`} />
         <Setup prefs={plan?.prefs} hasTopics={usable.some((r) => r.sections.some((s) => s.topics.length > 0))} onCancel={plan ? () => setEditing(false) : undefined} onDone={(p) => make(p, plan)} />
       </AppShell>
     );
   }
-  return <Plan plan={plan} results={usable} onChange={setPlan} onEdit={() => setEditing(true)} onRefresh={() => make(plan.prefs, plan)} />;
+  return <Plan exam={exam} plan={plan} results={usable} onChange={setPlan} onEdit={() => setEditing(true)} onRefresh={() => make(plan.prefs, plan)} />;
 }
 
 function Setup({ prefs, hasTopics, onDone, onCancel }: { prefs?: PlanPrefs; hasTopics: boolean; onDone: (p: PlanPrefs) => void; onCancel?: () => void }) {
@@ -114,7 +120,7 @@ function Setup({ prefs, hasTopics, onDone, onCancel }: { prefs?: PlanPrefs; hasT
   );
 }
 
-function Plan({ plan, results, onChange, onEdit, onRefresh }: { plan: StudyPlan; results: Result[]; onChange: (p: StudyPlan) => void; onEdit: () => void; onRefresh: () => void }) {
+function Plan({ exam, plan, results, onChange, onEdit, onRefresh }: { exam: ExamConfig; plan: StudyPlan; results: Result[]; onChange: (p: StudyPlan) => void; onEdit: () => void; onRefresh: () => void }) {
   const day = today();
   const now = currentWeek(plan, day);
   const newer = results.filter((r) => r.createdAt > plan.createdAt).length;
@@ -129,7 +135,7 @@ function Plan({ plan, results, onChange, onEdit, onRefresh }: { plan: StudyPlan;
   const title = daysLeft === null ? `${plan.weeks.length}-week plan` : daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} to go` : 'Exam day has passed';
 
   return (
-    <AppShell>
+    <AppShell examSwitch>
       <PageHeader
         kicker="Your study plan"
         title={title}
@@ -171,8 +177,8 @@ function Plan({ plan, results, onChange, onEdit, onRefresh }: { plan: StudyPlan;
             return (
               <li key={w.start}>
                 {state === 'now' ? (
-                  <Block title={`This week · ${formatShortDay(w.start)} to ${formatShortDay(addDays(w.start, 6))}`}>
-                    <Week week={w} plan={plan} onToggle={toggle} />
+                  <Block title={`This week · ${formatShortDay(w.start)} to ${formatShortDay(lastDay(w, plan))}`}>
+                    <Week exam={exam} week={w} plan={plan} onToggle={toggle} />
                   </Block>
                 ) : (
                   <details className={cn('group relative rounded-lg bg-surface shadow-e1 glass-edge', state === 'past' && 'opacity-80')} open={now < 0 && i === 0}>
@@ -180,10 +186,10 @@ function Plan({ plan, results, onChange, onEdit, onRefresh }: { plan: StudyPlan;
                       <span className="text-base">
                         Week {i + 1} <span className="text-sm text-text-muted">· {formatShortDay(w.start)}</span>
                       </span>
-                      <span className="text-sm text-text-muted">{summary(w, plan)}</span>
+                      <span className="text-sm text-text-muted">{summary(w, plan, exam)}</span>
                     </summary>
                     <div className="px-5 pb-5 sm:px-6">
-                      <Week week={w} plan={plan} onToggle={toggle} />
+                      <Week exam={exam} week={w} plan={plan} onToggle={toggle} />
                     </div>
                   </details>
                 )}
@@ -203,14 +209,22 @@ function Plan({ plan, results, onChange, onEdit, onRefresh }: { plan: StudyPlan;
   );
 }
 
-function summary(w: PlanWeek, plan: StudyPlan): string {
+/** A week ends early when the exam is in it. */
+function lastDay(w: PlanWeek, plan: StudyPlan): string {
+  const end = addDays(w.start, 6);
+  const eve = plan.prefs.examDate && addDays(plan.prefs.examDate, -1);
+  return eve && eve < end && eve >= w.start ? eve : end;
+}
+
+function summary(w: PlanWeek, plan: StudyPlan, exam: ExamConfig): string {
   if (w.kind === 'final') return `Revision and ${w.mocks} full mock${w.mocks === 1 ? '' : 's'}`;
   const done = w.items.filter((x) => (plan.done[x.topicId]?.length ?? 0) === STEPS.length).length;
   const names = w.items.map((x) => findTopic(exam, x.topicId)?.topic.name).filter(Boolean);
   return done === w.items.length ? `All ${done} topics done` : `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`;
 }
 
-function Week({ week, plan, onToggle }: { week: PlanWeek; plan: StudyPlan; onToggle: (topicId: string, step: Step) => void }) {
+function Week({ exam, week, plan, onToggle }: { exam: ExamConfig; week: PlanWeek; plan: StudyPlan; onToggle: (topicId: string, step: Step) => void }) {
+  const daysLeft = plan.prefs.examDate === null ? null : daysBetween(week.start, plan.prefs.examDate);
   return (
     <div className="flex flex-col gap-5">
       {week.items.map((x) => {
@@ -231,7 +245,7 @@ function Week({ week, plan, onToggle }: { week: PlanWeek; plan: StudyPlan; onTog
                   <label className="flex min-h-touch cursor-pointer items-start gap-3 py-2">
                     <input type="checkbox" className="mt-0.5 shrink-0" checked={done.includes(step)} onChange={() => onToggle(x.topicId, step)} />
                     <span className={cn('text-sm', done.includes(step) && 'text-text-muted line-through')}>
-                      <span className="font-medium">{STEP_NAME[step]}:</span> {stepText(step, found.topic, found.section)}
+                      <span className="font-medium">{STEP_NAME[step]}:</span> {stepText(step, found.topic, found.section, daysLeft)}
                     </span>
                   </label>
                 </li>
