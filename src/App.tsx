@@ -31,7 +31,7 @@ function ScrollToTop() {
 export function App() {
   return (
     <ErrorBoundary>
-      <Router>
+      <Router basename={import.meta.env.VITE_HASH_ROUTER ? undefined : import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<HomeScreen />} />

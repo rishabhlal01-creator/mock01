@@ -44,6 +44,7 @@ npm run build:preview  # one self-contained HTML file in dist-preview/
 ### Deploy
 
 - **Cloudflare Pages:** build command `npm run build`, output directory `dist`, environment variable `NODE_VERSION` = `22`.
+- **GitHub Pages:** `npm run build:pages` builds for `https://<user>.github.io/mock01/` (change `BASE_PATH` in `package.json` for another repository name), then publish `dist/` to the `gh-pages` branch.
 - **Vercel:** import the repository. It detects Vite, and `vercel.json` handles page links and headers.
 
 ## How the numbers are worked out

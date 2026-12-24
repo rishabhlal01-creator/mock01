@@ -5,8 +5,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 /** The preview build is one HTML file for sandboxed hosts: no service worker, no split chunks. */
 const preview = Boolean(process.env.VITE_HASH_ROUTER);
+/** Where the site lives: "/" normally, "/mock01/" on GitHub Pages (see build:pages). */
+const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
+  base,
   plugins: [
     react(),
     tailwindcss(),
@@ -18,8 +21,8 @@ export default defineConfig({
           name: 'Mock Analysis: see where you lose marks',
           short_name: 'Mock Analysis',
           description: 'Add any mock or exam result and see what to study next.',
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           display: 'standalone',
           background_color: '#3b4238',
           theme_color: '#3b4238',
@@ -32,7 +35,7 @@ export default defineConfig({
         workbox: {
           // Cache the whole app, fonts included, so tests work offline.
           globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-          navigateFallback: '/index.html',
+          navigateFallback: `${base}index.html`,
         },
       }),
   ],
