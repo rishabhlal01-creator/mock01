@@ -37,7 +37,6 @@ const about: About = {
     pm23: { name: 'PracticeMock, 2023', url: 'https://www.practicemock.com/blog/ibps-clerk-2023-mains-analysis-oct-7-all-shifts/' },
     fresh23: { name: 'FreshersNow, 2023', url: 'https://www.freshersnow.com/ibps-clerk-mains-exam-analysis-2023/' },
     olive: { name: 'Oliveboard, topic counts 2020 to 2025', url: 'https://www.oliveboard.in/blog/ibps-clerk-topic-wise-weightage/' },
-    sakshi: { name: 'Sakshi, 2024 pattern', url: 'https://education.sakshi.com/en/bank-exams/education-news/ibps-clerk-prelims-mains-exam-pattern-2024-158731' },
   },
   facts: [
     { label: 'Questions, marks and time', text: 'As in the table above. The notification and the handout agree.', source: 'handout' },
@@ -64,7 +63,7 @@ const about: About = {
     { label: 'How often each topic is asked', text: 'The range across analyses of the 2023, 2024 and 2025 papers, scaled to 40 questions. These are students’ memories, collected by coaching sites.', sources: ['guidely25', 'pw25', 'pm25', 'testbook25', 'pw24', 'pm24', 'olive24', 'pw23', 'pm23', 'fresh23', 'olive'] },
     { label: 'Awareness topics', text: 'Counted by us from two lists of questions that students remembered from the 2025 paper.', sources: ['ga25', 'ga25b'] },
     { label: 'Good attempts', text: 'The lowest and highest figure that these sites gave for each section, in each year.', sources: ['guidely25', 'pw25', 'pm25', 'pw24', 'pm24', 'olive24', 'pw23', 'fresh23'] },
-    { label: 'Pattern of 2024 and earlier', text: '190 questions, 200 marks, 160 minutes, from news reports. The 2-mark split shown for it is ours.', sources: ['sakshi'] },
+    { label: 'Pattern of 2024 and earlier', text: '190 questions, 200 marks, 160 minutes, as listed by Physics Wallah. The 2-mark split shown for it is ours.', sources: ['pw24'] },
     { label: 'Study steps, timed targets, order of attempt and mistakes', text: 'Our own advice. Ask someone who has cleared this exam to check it.', sources: [] },
   ],
   unverified: [
