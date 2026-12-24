@@ -112,6 +112,25 @@ export function marksRange(sectionId: string, c: Pick<SectionResult, 'total' | '
   return { low: spread([...groups].reverse()), high: spread(groups) };
 }
 
+/** How many answers can be right, given marks and attempts. `best` is the likeliest; null when no number fits. */
+export function rightRange(sectionId: string, marks: number, attempted: number, total: number, exam: ExamConfig): { from: number; to: number; best: number } | null {
+  const m = markingOf(sectionId, exam);
+  const fits = Array.from({ length: attempted + 1 }, (_, right) => right).filter((right) => {
+    const { low, high } = marksRange(sectionId, { total, right, wrong: attempted - right }, exam);
+    return marks >= low - 0.05 && marks <= high + 0.05;
+  });
+  if (fits.length === 0) return null;
+  const usual = (marks - attempted * m.wrong) / (m.correct - m.wrong);
+  const best = fits.reduce((a, b) => (Math.abs(b - usual) < Math.abs(a - usual) ? b : a));
+  return { from: fits[0], to: fits.at(-1)!, best };
+}
+
+/** True when only the score is known, as on an official scorecard. */
+export const marksOnly = (r: Pick<Result, 'sections'>) => r.sections.some((s) => s.basis === 'marks');
+
+/** IBPS and others publish normalised scores; a mock's marks are raw. */
+export const isNormalised = (r: Pick<Result, 'sections' | 'kind'>) => r.kind === 'real' && marksOnly(r);
+
 /** Null when the score is exact. Otherwise how low and high it could really be. */
 export function scoreDoubt(r: Pick<Result, 'sections' | 'pattern'>, exam: ExamConfig): { low: number; high: number } | null {
   const e = withPattern(exam, r.pattern);

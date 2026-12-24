@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { BrowserRouter, HashRouter, Link, Route, Routes, useLocation } from 'react-router';
+import { AboutScreen } from './screens/AboutScreen';
 import { AddScreen } from './screens/AddScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PlanScreen } from './screens/PlanScreen';
@@ -40,6 +41,7 @@ export function App() {
           <Route path="/report/:id" element={<ReportScreen />} />
           <Route path="/plan" element={<PlanScreen />} />
           <Route path="/progress" element={<ProgressScreen />} />
+          <Route path="/about" element={<AboutScreen />} />
           <Route
             path="*"
             element={

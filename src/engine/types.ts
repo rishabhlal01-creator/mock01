@@ -7,6 +7,16 @@ export interface Topic {
   learn: string;
   /** One line on how to prepare it. */
   tip: string;
+  /** Questions seen in recent papers, as text: "6–15". */
+  asked?: string;
+  /** This topic's own steps; the section's `method` is used where these are missing. */
+  practise?: string;
+  timed?: string;
+  revise?: string;
+  /** The usual way marks are lost here. */
+  mistake?: string;
+  /** For the order of attempt: quick marks, or a long set. Leave out when in between. */
+  speed?: 'quick' | 'slow';
 }
 
 export interface SectionConfig {
@@ -24,8 +34,8 @@ export interface SectionConfig {
   marking: MarkingScheme;
   /** Set when questions carry different marks: how many carry how much. */
   groups?: MarkGroup[];
-  /** What test-prep sites called a good number of attempts in a recent paper, and out of how many. */
-  goodAttempts?: { from: number; to: number; of: number };
+  /** What test-prep sites called good attempts in recent papers, and out of how many questions. */
+  goodAttempts?: { year: string; from: number; to: number; of: number }[];
   /** How to practise this section's topics once the basics are clear. */
   method: { practise: string; timed: string; revise: string };
   topics: Topic[];
@@ -55,6 +65,7 @@ export interface CutoffTable {
   year: string;
   outOf: number;
   source: string;
+  sourceUrl: string;
   categories: string[];
   /** One value per category, in the same order; null where nobody was selected or no post existed. */
   rows: Record<string, (number | null)[]>;
@@ -73,18 +84,27 @@ export interface ExamConfig {
   fullAttempt: number;
   /** True when each section has its own cut-off, so a high total can't make up for one weak section. */
   sectionCutoffs?: boolean;
-  /** Rules worth knowing, shown with the pattern. */
-  rules: string[];
+  /** Adds what a hard, set-based paper needs: order of attempt, time advice, and a plan for each day. */
+  guided?: boolean;
   /** Help for choosing a target score. */
   targetNote: string;
   /** Official lowest selected scores from the last cycle. */
   cutoffs?: CutoffTable;
   /** Shown when the student adds a real exam. */
   realExamNote: string;
-  /** Where the pattern comes from, and when it was checked. */
-  source?: { name: string; url: string; checked: string };
-  /** Where `goodAttempts` comes from. */
-  attemptsNote?: string;
+  /** The "About this exam" page. */
+  about?: About;
+}
+
+/** Everything the app claims about an exam: official facts apart from estimates, each with its source. */
+export interface About {
+  /** Day every link below was last checked. */
+  checked: string;
+  sources: Record<string, { name: string; url: string }>;
+  /** `source` is a key of `sources`. */
+  facts: { label: string; text: string; source: string }[];
+  estimates: { label: string; text: string; sources: string[] }[];
+  unverified: string[];
 }
 
 export interface TopicResult {
@@ -100,6 +120,11 @@ export interface SectionResult {
   total: number;
   right: number;
   wrong: number;
+  /**
+   * How right and wrong are known. Missing: the student entered them.
+   * "attempts": a best guess from marks and attempts. "marks": not known, only the score is.
+   */
+  basis?: 'attempts' | 'marks';
   /** The score itself, when right and wrong alone can't tell (questions with different marks). */
   marks?: number;
   /** Minutes used; null when the student doesn't know. */

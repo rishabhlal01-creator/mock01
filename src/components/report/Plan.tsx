@@ -17,12 +17,15 @@ export function Gap({
   exam,
   list,
   target,
+  normalised = false,
   onTarget,
 }: {
   score: Score;
   exam: ExamConfig;
   list: Area[];
   target: number | null;
+  /** True for an official scorecard. */
+  normalised?: boolean;
   onTarget: (t: number | null) => void;
 }) {
   const examMax = fullMarks(exam);
@@ -51,6 +54,8 @@ export function Gap({
         <CutoffFinder
           table={exam.cutoffs}
           examMax={examMax}
+          share={score.score / score.max}
+          normalised={normalised}
           onUse={(n) => {
             setText(String(n));
             onTarget(n);
@@ -73,6 +78,7 @@ export function Gap({
             <p className="text-xs text-text-subtle">
               {formatScore(score.score)} now, {formatScore(goal)} needed
               {score.max !== examMax && ` (this test had ${formatScore(score.max)} marks, so your target is scaled to match)`}
+              {exam.cutoffs && !normalised && '. Your marks are raw. If your target comes from a cut-off, that is normalised, so leave yourself room.'}
             </p>
           </div>
           {gap > 0 && route.steps.length > 0 && (

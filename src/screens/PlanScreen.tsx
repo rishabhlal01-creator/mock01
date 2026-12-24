@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { CalendarDays, RefreshCw, Settings2 } from 'lucide-react';
 import { addDays, daysBetween } from '../engine/dates';
 import { today } from '../engine/draft';
-import { buildPlan, currentWeek, findTopic, planProgress, priorities, STEPS, stepText, type PlanPrefs, type PlanWeek, type Step, type StudyPlan } from '../engine/plan';
+import { buildPlan, currentWeek, daysOf, findTopic, isShort, planProgress, priorities, STEPS, stepsOf, stepText, type DayTask, type PlanPrefs, type PlanWeek, type Step, type StudyPlan } from '../engine/plan';
 import { OVERALL, type ExamConfig, type Result } from '../engine/types';
 import { useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
@@ -45,7 +45,7 @@ function PlanFor({ exam }: { exam: ExamConfig }) {
     );
   }
   const { results, plan } = state;
-  const usable = results.filter((r) => !r.sections.some((s) => s.sectionId === OVERALL));
+  const usable = results.filter((r) => !r.sections.some((s) => s.sectionId === OVERALL || s.basis === 'marks'));
   if (usable.length === 0) {
     return (
       <AppShell examSwitch>
@@ -56,7 +56,7 @@ function PlanFor({ exam }: { exam: ExamConfig }) {
             title={results.length ? 'Add section numbers first' : 'Add a result first'}
             description={
               results.length
-                ? 'Totals alone show how you took the test, not what to study. Add a result with section numbers, and topics if you have them.'
+                ? 'Totals or marks alone show how you did, not what to study. Add a result with right and wrong for each section, and topics if you have them.'
                 : 'Your plan is built from your results: what is asked often, and where you lose marks.'
             }
             action={
@@ -124,7 +124,7 @@ function Plan({ exam, plan, results, onChange, onEdit, onRefresh }: { exam: Exam
   const day = today();
   const now = currentWeek(plan, day);
   const newer = results.filter((r) => r.createdAt > plan.createdAt).length;
-  const progress = planProgress(plan);
+  const progress = planProgress(plan, exam);
   const daysLeft = plan.prefs.examDate ? daysBetween(day, plan.prefs.examDate) : null;
   const sectionBased = plan.priorities.some((p) => p.basis === 'section');
   const toggle = (topicId: string, step: Step) => {
@@ -177,7 +177,7 @@ function Plan({ exam, plan, results, onChange, onEdit, onRefresh }: { exam: Exam
             return (
               <li key={w.start}>
                 {state === 'now' ? (
-                  <Block title={`This week · ${formatShortDay(w.start)} to ${formatShortDay(lastDay(w, plan))}`}>
+                  <Block title={`This week · ${formatShortDay(w.start)} to ${formatShortDay(lastDay(w, plan, exam))}`}>
                     <Week exam={exam} week={w} plan={plan} onToggle={toggle} />
                   </Block>
                 ) : (
@@ -209,24 +209,27 @@ function Plan({ exam, plan, results, onChange, onEdit, onRefresh }: { exam: Exam
   );
 }
 
-/** A week ends early when the exam is in it. */
-function lastDay(w: PlanWeek, plan: StudyPlan): string {
+/** In a guided exam, a week ends early when the exam is in it. */
+function lastDay(w: PlanWeek, plan: StudyPlan, exam: ExamConfig): string {
   const end = addDays(w.start, 6);
-  const eve = plan.prefs.examDate && addDays(plan.prefs.examDate, -1);
+  const eve = exam.guided && plan.prefs.examDate && addDays(plan.prefs.examDate, -1);
   return eve && eve < end && eve >= w.start ? eve : end;
 }
 
 function summary(w: PlanWeek, plan: StudyPlan, exam: ExamConfig): string {
   if (w.kind === 'final') return `Revision and ${w.mocks} full mock${w.mocks === 1 ? '' : 's'}`;
-  const done = w.items.filter((x) => (plan.done[x.topicId]?.length ?? 0) === STEPS.length).length;
+  const steps = stepsOf(plan, exam);
+  const done = w.items.filter((x) => steps.every((s) => plan.done[x.topicId]?.includes(s))).length;
   const names = w.items.map((x) => findTopic(exam, x.topicId)?.topic.name).filter(Boolean);
   return done === w.items.length ? `All ${done} topics done` : `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`;
 }
 
 function Week({ exam, week, plan, onToggle }: { exam: ExamConfig; week: PlanWeek; plan: StudyPlan; onToggle: (topicId: string, step: Step) => void }) {
-  const daysLeft = plan.prefs.examDate === null ? null : daysBetween(week.start, plan.prefs.examDate);
+  const short = isShort(exam, plan.prefs, plan.start);
   return (
     <div className="flex flex-col gap-5">
+      {short && <p className="rounded-md bg-accent-subtle p-4 text-sm">Only days to go, so this is revision, not a course: one timed set and one reread for the topics worth most to you. Don't start anything new.</p>}
+      {exam.guided && <Days week={week} plan={plan} exam={exam} />}
       {week.items.map((x) => {
         const found = findTopic(exam, x.topicId);
         if (!found) return null;
@@ -240,18 +243,19 @@ function Week({ exam, week, plan, onToggle }: { exam: ExamConfig; week: PlanWeek
               <span className="text-sm text-text-muted">{x.hours} h this week</span>
             </div>
             <ul className="flex flex-col">
-              {STEPS.map((step) => (
+              {stepsOf(plan, exam).map((step) => (
                 <li key={step}>
                   <label className="flex min-h-touch cursor-pointer items-start gap-3 py-2">
                     <input type="checkbox" className="mt-0.5 shrink-0" checked={done.includes(step)} onChange={() => onToggle(x.topicId, step)} />
                     <span className={cn('text-sm', done.includes(step) && 'text-text-muted line-through')}>
-                      <span className="font-medium">{STEP_NAME[step]}:</span> {stepText(step, found.topic, found.section, daysLeft)}
+                      <span className="font-medium">{STEP_NAME[step]}:</span> {stepText(step, found.topic, found.section, short)}
                     </span>
                   </label>
                 </li>
               ))}
             </ul>
             <p className="text-xs text-text-subtle">Tip: {found.topic.tip}</p>
+            {found.topic.mistake && <p className="text-xs text-text-subtle">Common mistake: {found.topic.mistake}</p>}
           </section>
         );
       })}
@@ -266,5 +270,29 @@ function Week({ exam, week, plan, onToggle }: { exam: ExamConfig; week: PlanWeek
         </ul>
       )}
     </div>
+  );
+}
+
+const DAY_STEP: Record<Step, string> = { learn: 'learn', practise: 'practise', timed: 'timed set', revise: 'revise' };
+
+/** What to do on each day of the week. */
+function Days({ week, plan, exam }: { week: PlanWeek; plan: StudyPlan; exam: ExamConfig }) {
+  const text = (t: DayTask) =>
+    t.kind === 'mock'
+      ? 'Full mock in one sitting, then go through it'
+      : t.kind === 'revise'
+        ? `${formatScore(t.hours)} h · Your notes of mistakes`
+        : `${formatScore(t.hours)} h · ${findTopic(exam, t.topicId)?.topic.name}: ${t.steps.map((s) => DAY_STEP[s]).join(', ')}`;
+  return (
+    <ol className="divide-y divide-border border-y border-border text-sm">
+      {daysOf(plan, week, exam).map((d) => (
+        <li key={d.date} className="grid grid-cols-[calc(var(--spacing)*20)_minmax(0,1fr)] gap-3 py-3">
+          <span className={cn('font-medium', d.date === today() && 'text-accent')}>{formatShortDay(d.date)}</span>
+          <ul className="flex flex-col gap-1">
+            {d.tasks.length === 0 ? <li className="text-text-muted">Rest, or catch up</li> : d.tasks.map((t, i) => <li key={i}>{text(t)}</li>)}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }

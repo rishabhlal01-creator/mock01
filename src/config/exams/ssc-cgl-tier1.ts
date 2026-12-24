@@ -13,7 +13,6 @@ export const sscCglTier1: ExamConfig = {
   id: 'ssc-cgl-tier1',
   name: 'SSC CGL Tier 1',
   fullAttempt: 0.8,
-  rules: ['A wrong answer loses 0.5 marks.', 'Each section has its own 15 minutes, and you can’t go back to it.'],
   targetNote: 'Past cut-offs for your category and post are a good guide.',
   realExamNote: 'Use your raw marks from the answer key. Normalised marks can be different.',
   sections: [

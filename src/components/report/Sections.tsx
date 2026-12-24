@@ -1,20 +1,26 @@
-import { markingOf, scoreOf, sectionLabel, type Score } from '../../engine/score';
-import type { ExamConfig, Result } from '../../engine/types';
+import { Link } from 'react-router';
+import { timeAdvice } from '../../engine/insights';
+import { markingOf, marksOnly, scoreOf, sectionLabel, type Score } from '../../engine/score';
+import type { ExamConfig, Result, SectionConfig, SectionResult } from '../../engine/types';
 import { formatPercent, formatScore } from '../../lib/format';
-import { OutcomeBar } from '../ui/Bars';
+import { Meter, OutcomeBar } from '../ui/Bars';
 import { Block } from './Block';
 
 const seconds = (s: Score) => (s.minutes && s.attempted ? `${Math.round((s.minutes * 60) / s.attempted)}s` : '–');
 
-/** "11–25": what counted as a good number of attempts, scaled to this test's length. */
-function goodAttempts(sectionId: string, total: number, exam: ExamConfig): string | null {
-  const good = exam.sections.find((s) => s.id === sectionId)?.goodAttempts;
-  return good ? `${Math.round((good.from / good.of) * total)}–${Math.round((good.to / good.of) * total)}` : null;
+/** "15–25 in 2025, 20–25 in 2024": good attempts in recent papers, scaled to this test's length. */
+function goodAttempts(config: SectionConfig | undefined, total: number): string | undefined {
+  return config?.goodAttempts?.map((g) => `${Math.round((g.from / g.of) * total)}–${Math.round((g.to / g.of) * total)} in ${g.year}`).join(', ');
+}
+
+function adviceFor(s: SectionResult, exam: ExamConfig): string | null {
+  const config = exam.sections.find((x) => x.id === s.sectionId);
+  return config ? timeAdvice(s, config) : null;
 }
 
 /** Every section side by side: outcomes, accuracy, attempts and pace. `exam` is in the result's own pattern. */
 export function Sections({ result, exam }: { result: Result; exam: ExamConfig }) {
-  const rows = result.sections.map((s) => ({ id: s.sectionId, ...sectionLabel(s.sectionId, exam), score: scoreOf(s, markingOf(s.sectionId, exam)), good: goodAttempts(s.sectionId, s.total, exam) }));
+  const rows = result.sections.map((s) => ({ id: s.sectionId, ...sectionLabel(s.sectionId, exam), score: scoreOf(s, markingOf(s.sectionId, exam)), basis: s.basis, good: goodAttempts(exam.sections.find((x) => x.id === s.sectionId), s.total), advice: exam.guided ? adviceFor(s, exam) : null }));
   const best = [...rows].sort((a, b) => b.score.score / b.score.max - a.score.score / a.score.max);
   return (
     <Block
@@ -22,7 +28,7 @@ export function Sections({ result, exam }: { result: Result; exam: ExamConfig })
       note={rows.length > 1 && `${best[0].name} was your strongest. ${best.at(-1)!.name} has the most room to grow.`}
     >
       <ul className="flex flex-col divide-y divide-border">
-        {rows.map(({ id, name, score, good }) => (
+        {rows.map(({ id, name, score, basis, good, advice }) => (
           <li key={id} className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
             <div className="flex items-baseline justify-between gap-4">
               <h3 className="text-base font-medium">{name}</h3>
@@ -30,26 +36,46 @@ export function Sections({ result, exam }: { result: Result; exam: ExamConfig })
                 {formatScore(score.score)} <span className="text-sm text-text-subtle">/ {formatScore(score.max)}</span>
               </p>
             </div>
-            <OutcomeBar counts={score} />
-            <dl className="grid grid-cols-3 gap-4 text-sm">
-              {[
-                ['Accuracy', score.attempted ? formatPercent(score.accuracy) : '–'],
-                ['Attempted', `${score.attempted} of ${score.total}`],
-                ['Per attempt', seconds(score)],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-xs text-text-subtle">{label}</dt>
-                  <dd>
-                    {value}
-                    {label === 'Attempted' && good && <span className="block text-xs text-text-subtle">{good} was good in 2025</span>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {basis === 'marks' ? (
+              <Meter value={score.score / score.max} label={`${name}: share of marks`} className="h-3" />
+            ) : (
+              <>
+                <OutcomeBar counts={score} />
+                <dl className="grid grid-cols-3 gap-4 text-sm">
+                  {[
+                    ['Accuracy', score.attempted ? formatPercent(score.accuracy) : '–'],
+                    ['Attempted', `${score.attempted} of ${score.total}`],
+                    ['Per attempt', seconds(score)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-text-subtle">{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {good && (
+                  <p className="text-sm text-text-muted">
+                    <span className="font-medium text-text">Good attempts:</span> {good}.
+                  </p>
+                )}
+                {advice && (
+                  <p className="text-sm text-text-muted">
+                    <span className="font-medium text-text">Time:</span> {advice}
+                  </p>
+                )}
+              </>
+            )}
           </li>
         ))}
       </ul>
-      {exam.attemptsNote && <p className="text-xs text-text-subtle">{exam.attemptsNote}</p>}
+      {exam.about && !marksOnly(result) && (
+        <div className="flex flex-col items-start text-xs text-text-subtle">
+          <p>Good attempts are what coaching sites reported, scaled to your number of questions. Not official.</p>
+          <Link to="/about" className="inline-flex min-h-touch items-center text-text-muted underline underline-offset-4 hover:text-text">
+            See the sources
+          </Link>
+        </div>
+      )}
     </Block>
   );
 }

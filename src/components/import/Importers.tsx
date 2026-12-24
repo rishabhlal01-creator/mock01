@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { OVERALL, type ExamConfig } from '../../engine/types';
+import type { ExamConfig } from '../../engine/types';
 import { markAnswers, readAnswers, type Marked } from '../../importers/answers';
 import { readSheet, template, toCsv } from '../../importers/sheet';
 import { readResultText } from '../../importers/text';
@@ -17,7 +17,6 @@ type Props = { exam: ExamConfig; onClose: () => void; onDone: (data: Imported, s
 /* ------------------------------ Result page text ------------------------------ */
 
 export function TextImport({ exam, onClose, onDone }: Props) {
-  const [part, setPart] = useState<string>(OVERALL);
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   return (
@@ -32,7 +31,7 @@ export function TextImport({ exam, onClose, onDone }: Props) {
           <Button
             variant="primary"
             onClick={() => {
-              const r = readResultText(text, exam, part);
+              const r = readResultText(text, exam);
               if (r.ok) onDone(r.data, 'text');
               else setError(r.error);
             }}
@@ -46,22 +45,16 @@ export function TextImport({ exam, onClose, onDone }: Props) {
         <ol className="list-decimal space-y-1 pl-5 text-sm text-text-muted">
           <li>On your result page, select all the text and copy it.</li>
           <li>Only have a screenshot? On most phones you can open the photo, then press and hold the text to copy it.</li>
-          <li>Paste it below. If your platform has a page for each section, bring them in one at a time.</li>
+          <li>
+            Paste it below. {exam.guided ? 'Each section is read when the page names it. If not, the overall numbers are read.' : 'The overall numbers are read; add sections and topics afterwards.'}
+          </li>
         </ol>
-        <SelectField label="What does this text cover?" value={part} onChange={(v) => (setPart(v), setError(undefined))}>
-          <option value={OVERALL}>Whole test</option>
-          {exam.sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              Only {s.name}
-            </option>
-          ))}
-        </SelectField>
         <TextArea
           label="Result page text"
           rows={8}
           value={text}
           error={error}
-          placeholder={'Correct 55/100\nIncorrect 0/100\nSkipped 44/100 …'}
+          placeholder={exam.guided ? 'Section  Score  Correct  Incorrect\nReasoning Ability  27.75  20  4 …' : 'Correct 55/100\nIncorrect 0/100\nSkipped 44/100 …'}
           onChange={(v) => {
             setText(v);
             setError(undefined);

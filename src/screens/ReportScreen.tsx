@@ -4,7 +4,7 @@ import { CalendarDays, ChartNoAxesColumn, ListTree, Pencil, Plus, Trash2 } from 
 import { findExam } from '../config/exams';
 import { samples } from '../config/sample';
 import { areas, diagnose, topicAreas, trend, type Area } from '../engine/insights';
-import { fullMarks, overall, scoreDoubt, withPattern } from '../engine/score';
+import { fullMarks, isNormalised, marksOnly, overall, rightRange, scoreDoubt, sectionLabel, withPattern } from '../engine/score';
 import { OVERALL, type ExamConfig, type Result } from '../engine/types';
 import { useCountUp } from '../hooks/useCountUp';
 import { chooseExam, useExam } from '../hooks/useExam';
@@ -12,6 +12,7 @@ import { useResults } from '../hooks/useResults';
 import { formatDay, formatMarks, formatMinutes, formatPercent, formatScore } from '../lib/format';
 import { deleteResult } from '../storage/db';
 import { SectionMinimums } from '../components/report/Cutoffs';
+import { Order } from '../components/report/Order';
 import { MarkFlow } from '../components/report/MarkFlow';
 import { Gap, Guesses, WhatIf } from '../components/report/Plan';
 import { Pace, Sections } from '../components/report/Sections';
@@ -105,16 +106,20 @@ function Report({
   const exam = withPattern(base, result.pattern);
   const score = overall(result, exam);
   const doubt = scoreDoubt(result, exam);
-  const verdict = diagnose(result, exam);
+  const bare = marksOnly(result);
+  const verdict = bare
+    ? { title: 'Your marks, and nothing else', detail: `A scorecard shows your score and how safe each section is. It can't show accuracy, attempts, guessing, or which topics cost you marks.${isNormalised(result) ? ' Its marks are normalised, so they can differ from what you worked out yourself.' : ''}` }
+    : diagnose(result, exam);
+  const guessed = result.sections.filter((s) => s.basis === 'attempts');
   const list = areas(result, exam);
   // Named topics come before mistakes nobody has named: only those can be studied.
   const unnamed = (a: Area) => !a.topic && !a.rightsKnown;
-  const first = [...list.filter((a) => !unnamed(a)), ...list.filter(unnamed)].slice(0, 3);
+  const first = (exam.guided ? [...list.filter((a) => !unnamed(a)), ...list.filter(unnamed)] : list).slice(0, 3);
   const topics = topicAreas([result], exam);
   const points = sample ? [] : trend(all, base);
   const examMax = fullMarks(base);
   const onlyTotals = result.sections.some((s) => s.sectionId === OVERALL);
-  const missing = result.sections.filter((s) => s.topics.length === 0);
+  const missing = bare ? [] : result.sections.filter((s) => s.topics.length === 0);
   const final = doubt ? Math.round(score.score) : score.score;
   const shown = useCountUp(final);
 
@@ -169,8 +174,9 @@ function Report({
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-6 border-t border-border pt-6 md:grid-cols-[repeat(auto-fit,minmax(calc(var(--spacing)*32),1fr))]">
-            <Stat label="Accuracy" value={formatPercent(score.accuracy)} note="of what you attempted" />
-            <Stat label="Attempted" value={`${score.attempted}/${score.total}`} note={`${score.skipped} skipped`} />
+            {!bare && <Stat label="Accuracy" value={formatPercent(score.accuracy)} note="of what you attempted" />}
+            {!bare && <Stat label="Attempted" value={`${score.attempted}/${score.total}`} note={`${score.skipped} skipped`} />}
+            {bare && <Stat label="Share of full marks" value={formatPercent(score.score / score.max)} />}
             {score.minutes !== null && <Stat label="Time used" value={formatMinutes(score.minutes)} />}
             {result.percentile !== null && <Stat label="Percentile" value={formatScore(result.percentile)} note={`better than ${formatScore(result.percentile)}% of test takers`} />}
             {result.rank !== null && <Stat label="Rank" value={result.rank.toLocaleString('en-IN')} note={result.takers !== null && `of ${result.takers.toLocaleString('en-IN')}`} />}
@@ -181,11 +187,25 @@ function Report({
           <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
             <p className="min-w-0 flex-1 basis-60 text-sm text-text-muted">
               <span className="block text-base font-medium text-text">This score is an estimate</span>
-              Some questions carry 2 marks and some 1, so with these right and wrong answers it could be anywhere from {formatScore(doubt.low)} to {formatScore(doubt.high)}. Add the marks from your result page to make it exact.
+              From 2025 paper analysis, not official: some questions carry 2 marks and some 1. So with these right and wrong answers it could be anywhere from {formatScore(doubt.low)} to {formatScore(doubt.high)}. Add the marks from your result page to make it exact.
             </p>
             <Link to={`/edit/${result.id}`} className={buttonClass('secondary')}>
               Add marks
             </Link>
+          </Card>
+        )}
+
+        {guessed.length > 0 && (
+          <Card className="p-5 text-sm text-text-muted sm:p-6">
+            <span className="block text-base font-medium text-text">Right and wrong are a best guess</span>
+            Your marks and attempts fit more than one answer sheet:{' '}
+            {guessed
+              .map((s) => {
+                const range = rightRange(s.sectionId, s.marks!, s.right + s.wrong, s.total, exam)!;
+                return `${sectionLabel(s.sectionId, exam).shortName}, ${range.from} to ${range.to} right (we use ${s.right})`;
+              })
+              .join('; ')}
+            . Your score is exact, but accuracy can be off.
           </Card>
         )}
 
@@ -233,7 +253,7 @@ function Report({
           </Card>
         )}
 
-        {!sample && !onlyTotals && (
+        {!sample && !onlyTotals && !bare && (
           <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent">
               <CalendarDays size={22} strokeWidth={1.5} aria-hidden />
@@ -248,15 +268,16 @@ function Report({
           </Card>
         )}
 
-        <MarkFlow score={score} exam={exam} />
-        <Gap score={score} exam={base} list={list} target={target} onTarget={onTarget} />
+        {!bare && <MarkFlow score={score} exam={exam} />}
+        <Gap score={score} exam={base} list={list} target={target} normalised={isNormalised(result)} onTarget={onTarget} />
         {base.sectionCutoffs && !onlyTotals && <SectionMinimums result={result} exam={base} minimums={minimums} onChange={onMinimum} />}
         {!onlyTotals && <Sections result={result} exam={exam} />}
+        {exam.guided && !onlyTotals && !bare && <Order result={result} exam={exam} />}
         <Pace result={result} exam={exam} />
         <TopicLosses list={topics} exam={exam} />
         <TopicMap list={topics} />
         <WhatIf score={score} list={list} />
-        <Guesses result={result} exam={exam} />
+        {!bare && <Guesses result={result} exam={exam} />}
         {points.length > 1 && (
           <Block title="Your progress" note="Every result you've added, as a share of full marks, so tests of different lengths compare fairly.">
             <Suspense fallback={<Skeleton className="h-60" />}>

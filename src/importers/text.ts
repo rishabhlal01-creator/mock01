@@ -1,6 +1,7 @@
-import { fullMarks, minutesAllowed, oneMarking, sectionMarks } from '../engine/score';
-import { OVERALL, type ExamConfig } from '../engine/types';
-import { fail, type ImportResult } from './types';
+import { fullMarks, oneMarking, sectionMarks } from '../engine/score';
+import { OVERALL, type ExamConfig, type SectionConfig } from '../engine/types';
+import { sectionNamed } from './sheet';
+import { fail, type Imported, type ImportResult } from './types';
 
 /**
  * Reads the text of a result page, copied from any platform. Pages differ, so
@@ -54,13 +55,8 @@ function scoreIn(text: string, max: number): number | undefined {
   return undefined;
 }
 
-/** Reads one part of the test: a section, or OVERALL for the whole of it. */
-export function readResultText(input: string, exam: ExamConfig, sectionId: string = OVERALL): ImportResult {
-  const section = exam.sections.find((s) => s.id === sectionId);
-  const questions = section?.questionCount ?? exam.sections.reduce((n, s) => n + s.questionCount, 0);
-  const text = input.replace(/ /g, ' ').slice(0, 20_000);
-  if (!text.trim()) return fail('Paste the text of your result page first');
-
+/** Right, wrong and the rest from labels near numbers. Pages put numbers after or before their labels, so both are tried. */
+function readCounts(text: string) {
   const read = (side: 'after' | 'before') => {
     const get = (k: Key) => near(text, LABELS[k], side);
     const right = get('right');
@@ -80,14 +76,89 @@ export function readResultText(input: string, exam: ExamConfig, sectionId: strin
     return { right: right.value, wrong: wrong.value, total, agrees };
   };
   const options = [read('after'), read('before')].filter((x) => x !== null);
-  const best = options.find((x) => x.agrees) ?? options[0];
-  if (!best) return fail("Couldn't find your right and wrong answers in this text. Make sure it includes those words, or type the numbers in below");
+  return options.find((x) => x.agrees) ?? options[0];
+}
 
-  const total = best.total && best.total >= best.right + best.wrong ? best.total : questions;
-  if (section && total >= questions * 2) return fail(`This has ${total} questions, so it looks like the whole test. Copy only the ${section.shortName} part, or choose "Whole test" above`);
+type Part = Imported['sections'][string];
+const COLUMNS: [keyof Part | 'skipped' | 'attempted', RegExp][] = [
+  ['right', /^(no\.? of )?(correct|right)( answers?| questions?)?$/i],
+  ['wrong', /^(no\.? of )?(in-?correct|wrong)( answers?| questions?)?$/i],
+  ['skipped', /^(skipped|un-?attempted|not attempted|un-?answered|left)( questions?)?$/i],
+  ['attempted', /^attempted( questions?)?$/i],
+  ['marks', /^(your |total )?(score|marks)( obtained| scored)?$/i],
+  ['minutes', /^(your )?time( taken| spent| used)?( \(?min(ute)?s?\)?)?$/i],
+  ['total', /^((total|no\.? of|number of) )?questions?$/i],
+];
+
+/** Reads a table with a row for each section, whether cells are separated by tabs or were copied one to a line. */
+function readTable(text: string, exam: ExamConfig): Map<SectionConfig, Partial<Record<(typeof COLUMNS)[number][0], string>>> {
+  const out: ReturnType<typeof readTable> = new Map();
+  const isHead = (cell: string) => /^(sections?|subjects?|section name|tests?)$/i.test(cell);
+  const lines = text.split('\n').map((l) => l.split(/\t|\||\s{2,}/).map((c) => c.trim()));
+  const flat = lines.flat().filter(Boolean);
+  const row = lines.findIndex((l) => l.length > 2 && isHead(l[0]));
+  const at = flat.findIndex((c, i) => isHead(c) && COLUMNS.some(([, re]) => re.test(flat[i + 1] ?? '')));
+  if (row < 0 && at < 0) return out;
+  const first = flat.findIndex((c, i) => i > at && sectionNamed(c, exam));
+  const head = row >= 0 ? lines[row] : flat.slice(at, first);
+  const rows = row >= 0 ? lines.slice(row + 1) : flat.flatMap((c, i) => (i >= first && sectionNamed(c, exam) ? [flat.slice(i, i + head.length)] : []));
+  for (const cells of rows) {
+    const section = sectionNamed(cells[0], exam);
+    if (!section || out.has(section)) continue;
+    out.set(section, Object.fromEntries(COLUMNS.flatMap(([key, re]) => (head.findIndex((h) => re.test(h)) > 0 ? [[key, cells[head.findIndex((h) => re.test(h))] ?? '']] : []))));
+  }
+  return out;
+}
+
+/** Each section's numbers, from a table or from a block of labels under each section's name. */
+function readSections(text: string, exam: ExamConfig): Record<string, Part> {
+  const found: Record<string, Part> = {};
+  const whole = (s = '') => (/^\d{1,3}(?=\s*(?:\/|of|out|$))/.test(s) ? parseInt(s, 10) : undefined);
+  for (const [section, c] of readTable(text, exam)) {
+    const right = whole(c.right);
+    const attempted = whole(c.attempted);
+    const wrong = whole(c.wrong) ?? (right !== undefined && attempted !== undefined ? attempted - right : undefined);
+    if (right === undefined || wrong === undefined || wrong < 0) continue;
+    const skipped = whole(c.skipped);
+    const total = whole(c.total) ?? (skipped === undefined ? section.questionCount : right + wrong + skipped);
+    const score = /^[-−]?\d+(\.\d+)?/.exec(c.marks ?? '')?.[0].replace('−', '-');
+    found[section.id] = { total, right, wrong, ...(score !== undefined && { marks: Number(score) }), minutes: minutesIn(`time taken ${/^\d+(\.\d+)?$/.test(c.minutes ?? '') ? `${c.minutes} min` : c.minutes}`) };
+  }
+  if (Object.keys(found).length > 0) return found;
+
+  const lines = text.split('\n');
+  const starts = lines.flatMap((l, i) => {
+    const section = sectionNamed(l, exam);
+    return section ? [{ i, section }] : [];
+  });
+  starts.forEach(({ i, section }, n) => {
+    const block = lines.slice(i + 1, starts[n + 1]?.i).join('\n');
+    const best = readCounts(block);
+    if (!best || section.id in found) return;
+    const marks = scoreIn(block, sectionMarks(section));
+    found[section.id] = { total: best.total ?? section.questionCount, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: minutesIn(block) };
+  });
+  return found;
+}
+
+export function readResultText(input: string, exam: ExamConfig): ImportResult {
+  const questions = exam.sections.reduce((n, s) => n + s.questionCount, 0);
+  const text = input.replace(/\u00a0/g, ' ').replace(/\r/g, '').slice(0, 20_000);
+  if (!text.trim()) return fail('Paste the text of your result page first');
+
   const notes: string[] = [];
-  if (!best.agrees) notes.push("The numbers on this page don't confirm each other, so check right and wrong carefully");
-  if (!best.total) notes.push(`The number of questions was not found, so it is set to ${questions}`);
+  const parts = exam.guided ? readSections(text, exam) : {};
+  const names = exam.sections.filter((s) => s.id in parts).map((s) => s.shortName);
+  let sections: Imported['sections'] = parts;
+  if (names.length === 0) {
+    const best = readCounts(text);
+    if (!best) return fail("Couldn't find your right and wrong answers in this text. Make sure it includes those words, or type the numbers in below");
+    const total = best.total && best.total >= best.right + best.wrong ? best.total : questions;
+    if (!best.agrees) notes.push("The numbers on this page don't confirm each other, so check right and wrong carefully");
+    if (!best.total) notes.push(`The number of questions was not found, so it is set to ${questions}`);
+    const marks = oneMarking(exam) ? undefined : scoreIn(text, fullMarks(exam));
+    sections = { [OVERALL]: { total, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: minutesIn(text) } };
+  } else if (names.length < exam.sections.length) notes.push(`Only ${names.join(' and ')} could be read. Add the other sections below`);
 
   const rank = /rank[^\d]{0,30}(\d[\d,]*)(?:\s*(?:\/|out of|of)\s*(\d[\d,]*))?/i.exec(text);
   const takers = rank?.[2] ?? /out of\s+(\d[\d,]*)\s+(?:test[- ]?takers|students|candidates)/i.exec(text)?.[1];
@@ -95,17 +166,10 @@ export function readResultText(input: string, exam: ExamConfig, sectionId: strin
   const int = (s: string | undefined) => (s ? Number(s.replace(/,/g, '')) : undefined);
   const pct = percentile !== undefined && Number(percentile) <= 100 ? Number(percentile) : undefined;
 
-  const minutes = minutesIn(text);
-  // A page's total time says nothing about one section.
-  const time = minutes && minutes <= minutesAllowed(sectionId, exam) * 1.5 ? minutes : undefined;
-  const marks = oneMarking(exam) ? undefined : scoreIn(text, section ? sectionMarks(section) : fullMarks(exam));
-  const part = { total, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: section ? time : minutes };
-  if (section) return { ok: true, data: { sections: { [sectionId]: part }, notes } };
-
   return {
     ok: true,
     data: {
-      sections: { [OVERALL]: part },
+      sections,
       rank: int(rank?.[1]),
       takers: int(takers),
       percentile: pct,

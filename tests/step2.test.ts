@@ -118,7 +118,7 @@ describe('study plan', () => {
   });
   it('measures progress in steps', () => {
     const topics = new Set(plan.weeks.flatMap((w) => w.items.map((x) => x.topicId))).size;
-    expect(planProgress({ ...plan, done: { geometry: ['learn', 'practise'] } })).toEqual({ done: 2, total: topics * 4 });
+    expect(planProgress({ ...plan, done: { geometry: ['learn', 'practise'] } }, exam)).toEqual({ done: 2, total: topics * 4 });
   });
 });
 

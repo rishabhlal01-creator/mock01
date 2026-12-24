@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
-import { ChevronRight, Download, Plus, Star } from 'lucide-react';
+import { ChevronRight, Download, Info, Plus, Star } from 'lucide-react';
 import { sectionTotals, topicAreas, trend } from '../engine/insights';
-import { fullMarks, overall, scoreDoubt } from '../engine/score';
+import { fullMarks, isNormalised, marksOnly, overall, scoreDoubt } from '../engine/score';
 import type { ExamConfig, Result } from '../engine/types';
 import { useExam } from '../hooks/useExam';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
@@ -10,7 +10,6 @@ import { useResults } from '../hooks/useResults';
 import { cn } from '../lib/cn';
 import { formatDay, formatMarks, formatPercent, formatScore } from '../lib/format';
 import { Block } from '../components/report/Block';
-import { ExamFacts } from '../components/ExamFacts';
 import { SectionIcon } from '../components/SectionIcon';
 import { AppShell } from '../components/ui/AppShell';
 import { Artwork } from '../components/ui/Artwork';
@@ -56,7 +55,12 @@ export function HomeScreen() {
         <div className="flex flex-col gap-6">
           <Hero exam={exam} latest={results[0]} />
           {results.length > 0 && <Dashboard exam={exam} results={results} target={state.target} />}
-          <ExamFacts exam={exam} />
+          {exam.about && (
+            <Link to="/about" className={buttonClass('secondary', 'self-start')}>
+              <Info size={16} strokeWidth={1.75} aria-hidden />
+              About this exam
+            </Link>
+          )}
         </div>
       )}
     </AppShell>
@@ -78,7 +82,7 @@ function Hero({ exam, latest }: { exam: ExamConfig; latest?: Result }) {
         <div className="relative flex w-full flex-col gap-5 rounded-lg p-6 glass-art glass-edge sm:p-8">
           <p className="flex items-center gap-2 text-sm text-text-muted">
             <Star size={14} className="fill-current text-accent" aria-hidden />
-            {latest ? `Latest ${exam.name} result` : exam.name}
+            {latest ? 'Latest result' : exam.name}
           </p>
           {latest && score ? (
             <div className="flex flex-col gap-1">
@@ -87,7 +91,7 @@ function Hero({ exam, latest }: { exam: ExamConfig; latest?: Result }) {
                 {shownScore(latest, exam)} <span className="text-lg text-text-muted">/ {formatScore(score.max)}</span>
               </p>
               <p className="text-sm text-text-muted">
-                {formatPercent(score.accuracy)} accuracy · {score.attempted} of {score.total} attempted
+                {marksOnly(latest) ? `Marks only${isNormalised(latest) ? ', normalised' : ''}` : `${formatPercent(score.accuracy)} accuracy · ${score.attempted} of ${score.total} attempted`}
               </p>
             </div>
           ) : (
@@ -210,7 +214,7 @@ function ResultRow({ exam, result }: { exam: ExamConfig; result: Result }) {
           <p className="text-xs text-text-subtle">{[formatDay(result.date), result.kind === 'real' ? 'Real exam' : result.platform].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="hidden flex-1 sm:block">
-          <OutcomeBar counts={score} legend={false} />
+          {!marksOnly(result) && <OutcomeBar counts={score} legend={false} />}
         </div>
         <span className="relative flex size-touch shrink-0 items-center justify-center rounded-full bg-secondary shadow-e0 glass-edge">
           <ChevronRight size={18} strokeWidth={1.75} aria-hidden />

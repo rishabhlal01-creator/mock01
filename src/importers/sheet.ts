@@ -46,11 +46,16 @@ const HEADERS: Record<string, string[]> = {
   key: ['correct answer', 'right answer', 'answer key', 'key', 'correct option'],
 };
 
+/** The section with exactly this name, short name or alias. */
+export function sectionNamed(name: string, exam: ExamConfig): SectionConfig | undefined {
+  const n = plain(name);
+  return n ? exam.sections.find((s) => [s.name, s.shortName, s.id, ...s.aliases].map(plain).includes(n)) : undefined;
+}
+
 export function findSection(name: string, exam: ExamConfig): SectionConfig | undefined {
   const n = plain(name);
   if (!n) return undefined;
-  const names = (s: SectionConfig) => [s.name, s.shortName, s.id, ...s.aliases].map(plain);
-  return exam.sections.find((s) => names(s).includes(n)) ?? exam.sections.find((s) => n.split(' ').includes(plain(s.shortName)));
+  return sectionNamed(name, exam) ?? exam.sections.find((s) => n.split(' ').includes(plain(s.shortName)));
 }
 
 function findTopicId(name: string, section: SectionConfig): string | undefined {

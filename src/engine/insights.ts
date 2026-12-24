@@ -1,5 +1,5 @@
-import { lossMarking, markingOf, minutesAllowed, overall, scoreOf, sectionLabel, sectionMarks, withPattern, type Score } from './score';
-import type { ExamConfig, MarkingScheme, Result, SectionResult, Topic } from './types';
+import { lossMarking, markingOf, marksOnly, minutesAllowed, overall, scoreOf, sectionLabel, sectionMarks, withPattern, type Score } from './score';
+import type { ExamConfig, MarkingScheme, Result, SectionConfig, SectionResult, Topic } from './types';
 
 /* ------------------------------- Diagnosis ------------------------------- */
 
@@ -212,6 +212,7 @@ function unplaced(s: SectionResult, exam: ExamConfig): Area {
  * for the rest, so every lost mark is counted even in a half-filled result.
  */
 export function areas(r: Result, exam: ExamConfig): Area[] {
+  if (marksOnly(r)) return [];
   const e = withPattern(exam, r.pattern);
   const rest = r.sections.map((s) => (s.topics.length === 0 ? sectionArea(s, e) : unplaced(s, e)));
   return [...topicAreas([r], exam), ...rest].filter((a) => a.lost > 0).sort(byLoss);
@@ -313,6 +314,46 @@ export function checkMinimums(r: Result, exam: ExamConfig, minimums: Record<stri
   });
 }
 
+/* ---------------------------- Order and time in the exam ---------------------------- */
+
+const SURE = 0.75;
+const SHAKY = 0.5;
+
+/** Which question sets to start with and which to leave, from the student's own accuracy where there is some. */
+export function attemptOrder(s: SectionResult, config: SectionConfig): Record<'first' | 'then' | 'last', Topic[]> {
+  const out = { first: [] as Topic[], then: [] as Topic[], last: [] as Topic[] };
+  const known = s.topics.length > 0 && rightsPlaced(s);
+  for (const t of config.topics) {
+    const mine = known ? s.topics.find((x) => x.topicId === t.id) : undefined;
+    if (!mine && t.perPaper === 0) continue;
+    const tried = mine ? mine.right + mine.wrong : 0;
+    // One answer proves nothing, so then the usual speed of the question type decides.
+    const sure = mine && tried >= 2 ? mine.right / tried : null;
+    if (sure !== null && sure < SHAKY) out.last.push(t);
+    else if (sure !== null ? sure >= SURE && t.speed !== 'slow' : t.speed === 'quick') out.first.push(t);
+    else if (sure === null && t.speed === 'slow') out.last.push(t);
+    else out.then.push(t);
+  }
+  return out;
+}
+
+/** One line on using a section's own time limit. Null when time or attempts aren't known. */
+export function timeAdvice(s: SectionResult, config: SectionConfig): string | null {
+  const attempted = s.right + s.wrong;
+  if (!s.minutes || attempted === 0) return null;
+  const limit = config.durationMinutes;
+  const pace = Math.round((s.minutes * 60) / attempted);
+  const left = Math.round(limit - s.minutes);
+  if (left >= 2) {
+    const more = Math.min(s.total - attempted, Math.floor((left * 60) / pace));
+    return `${plural(left, 'minute')} of ${limit} unused.${more > 0 ? ` At your pace of ${pace} seconds each, that is ${plural(more, 'more question')}.` : ' Use it to check your answers.'}`;
+  }
+  const good = config.goodAttempts?.[0];
+  const aim = good && Math.round((good.to / good.of) * s.total);
+  if (aim && attempted < aim) return `You take ${pace} seconds a question. To attempt ${aim} in ${limit} minutes, aim for ${Math.floor((limit * 60) / aim)}, or leave long sets sooner.`;
+  return `You used the full ${limit} minutes and attempted enough. Spend the time on getting more of them right.`;
+}
+
 /* --------------------------------- Progress --------------------------------- */
 
 export interface TrendPoint {
@@ -324,7 +365,8 @@ export interface TrendPoint {
   max: number;
   /** Score ÷ maximum; can be negative. */
   percent: number;
-  accuracy: number;
+  /** Null when only the marks are known. */
+  accuracy: number | null;
 }
 
 /** One point per result, oldest first. Percentages keep tests of different lengths comparable. */
@@ -341,7 +383,7 @@ export function trend(results: Result[], exam: ExamConfig): TrendPoint[] {
         score: s.score,
         max: s.max,
         percent: s.max ? s.score / s.max : 0,
-        accuracy: s.accuracy,
+        accuracy: marksOnly(r) ? null : s.accuracy,
       };
     });
 }
@@ -349,7 +391,7 @@ export function trend(results: Result[], exam: ExamConfig): TrendPoint[] {
 /** Each exam section across results, for the home tiles. Sections never entered are left out. */
 export function sectionTotals(results: Result[], exam: ExamConfig): { sectionId: string; score: Score }[] {
   return exam.sections.flatMap((sec) => {
-    const parts = results.flatMap((r) => r.sections.filter((s) => s.sectionId === sec.id));
+    const parts = results.flatMap((r) => r.sections.filter((s) => s.sectionId === sec.id && s.basis !== 'marks'));
     if (parts.length === 0) return [];
     const sum = (f: (s: SectionResult) => number) => parts.reduce((n, s) => n + f(s), 0);
     return [

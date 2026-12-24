@@ -1,4 +1,4 @@
-import { fromMarks, marksRange, oneMarking, withPattern } from './score';
+import { fromMarks, markingOf, marksOnly, marksRange, oneMarking, rightRange, withPattern } from './score';
 import { OVERALL, type ExamConfig, type Result, type SectionResult } from './types';
 
 /** Form values are kept as typed text, so half-finished input is never lost or "corrected". */
@@ -24,8 +24,8 @@ export interface Draft {
   date: string;
   /** Section-wise numbers, or only totals for the whole test. */
   scope: 'sections' | 'overall';
-  /** Which pair of numbers the student has. */
-  method: 'counts' | 'marks';
+  /** Which numbers the student has. "only" is a scorecard with nothing but marks. */
+  method: 'counts' | 'marks' | 'only';
   sections: Record<string, SectionDraft>;
   topics: Record<string, TopicDraft>;
   rank: string;
@@ -76,7 +76,7 @@ export function draftFrom(r: Result, exam: ExamConfig): Draft {
       right: str(s.right),
       wrong: str(s.wrong),
       marks: str(s.marks ?? null),
-      attempted: '',
+      attempted: s.basis === 'attempts' ? str(s.right + s.wrong) : '',
       minutes: str(s.minutes),
     };
     for (const t of s.topics) d.topics[t.topicId] = { right: str(t.right), wrong: str(t.wrong), skipped: str(t.skipped) };
@@ -87,6 +87,7 @@ export function draftFrom(r: Result, exam: ExamConfig): Draft {
     platform: r.platform,
     name: r.name,
     date: r.date,
+    method: marksOnly(r) ? 'only' : r.sections.some((s) => s.basis === 'attempts') ? 'marks' : 'counts',
     scope: r.sections.some((s) => s.sectionId === OVERALL) ? 'overall' : 'sections',
     rank: str(r.rank),
     takers: str(r.takers),
@@ -122,8 +123,7 @@ export function readDraft(
 ): { errors: Errors; sections: SectionResult[]; fields: Omit<Result, 'id' | 'createdAt' | 'sections'> } {
   const exam = withPattern(base, d.pattern);
   const one = oneMarking(exam);
-  // Marks and attempts give right and wrong only when every question is worth the same.
-  const method = one ? d.method : 'counts';
+  const method = one && d.method === 'only' ? 'counts' : d.method;
   const errors: Errors = {};
   const count = (path: string, text: string): number | null => {
     const n = num(text);
@@ -140,17 +140,29 @@ export function readDraft(
 
   for (const id of ids) {
     const s = d.sections[id];
-    const typed = method === 'counts' ? [s.right, s.wrong, one ? '' : s.marks] : [s.marks, s.attempted];
+    const typed = method === 'counts' ? [s.right, s.wrong, one ? '' : s.marks] : method === 'marks' ? [s.marks, s.attempted] : [s.marks];
     const topicConfig = exam.sections.find((x) => x.id === id)?.topics ?? [];
     const hasTopics = topicConfig.some((t) => Object.values(d.topics[t.id] ?? {}).some((v) => v.trim()));
     // A blank section was simply not part of this test.
     if (![...typed, s.minutes].some((v) => v.trim()) && !hasTopics) continue;
+
+    if (method === 'only') {
+      const marks = num(s.marks);
+      const minutes = num(s.minutes);
+      const questions = id === OVERALL ? exam.sections.reduce((n, x) => n + x.questionCount, 0) : exam.sections.find((x) => x.id === id)!.questionCount;
+      const max = Math.round(questions * markingOf(id, exam).correct);
+      if (marks === null || Number.isNaN(marks)) errors[`${id}.marks`] = marks === null ? 'Needed' : 'Use a number';
+      else if (marks > max || marks < -max / 4) errors[`${id}.marks`] = `This section has ${max} marks`;
+      else sections.push({ sectionId: id, basis: 'marks', total: questions, right: 0, wrong: 0, marks, minutes: minutes && minutes > 0 && minutes <= 600 ? minutes : null, topics: [] });
+      continue;
+    }
 
     const total = count(`${id}.total`, s.total);
     if (total === 0 || (total === null && !errors[`${id}.total`])) errors[`${id}.total`] = 'How many questions?';
 
     let right: number | null = null;
     let wrong: number | null = null;
+    let guessed = false;
     if (method === 'counts') {
       right = count(`${id}.right`, s.right);
       wrong = count(`${id}.wrong`, s.wrong);
@@ -162,7 +174,9 @@ export function readDraft(
       if (marks === null || Number.isNaN(marks)) errors[`${id}.marks`] = marks === null ? 'Needed' : 'Use a number';
       if (attempted === null && !errors[`${id}.attempted`]) errors[`${id}.attempted`] = 'Needed';
       if (marks !== null && !Number.isNaN(marks) && attempted !== null) {
-        const found = fromMarks(marks, attempted, one!);
+        const range = one || total === null || attempted > total ? null : rightRange(id, marks, attempted, total, exam);
+        const found = one ? fromMarks(marks, attempted, one) : range && { right: range.best, wrong: attempted - range.best };
+        guessed = Boolean(range && range.from < range.to);
         if (found) ({ right, wrong } = found);
         else errors[`${id}.marks`] = `${s.marks} marks isn't possible from ${attempted} attempted. Check both numbers`;
       }
@@ -198,7 +212,7 @@ export function readDraft(
         const placed = topics.reduce((n, t) => n + t[k], 0);
         if (have.skipped >= 0 && placed > have[k]) errors[`topics.${id}`] ??= `Topics add up to ${placed} ${k}, but this section has ${have[k]}`;
       }
-      sections.push({ sectionId: id, total, right, wrong, ...(scored !== null && !Number.isNaN(scored) && { marks: scored }), minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
+      sections.push({ sectionId: id, ...(guessed && { basis: 'attempts' as const }), total, right, wrong, ...(scored !== null && !Number.isNaN(scored) && { marks: scored }), minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
     }
   }
   if (sections.length === 0 && Object.keys(errors).length === 0) {
@@ -215,15 +229,15 @@ export function readDraft(
   const percentile = num(d.percentile);
   if (percentile !== null && !(percentile >= 0 && percentile <= 100)) errors.percentile = 'Between 0 and 100';
 
-  const guessed = count('guessed', d.guessed);
+  const guesses = count('guessed', d.guessed);
   const guessedRight = count('guessedRight', d.guessedRight);
   const sum = (k: 'right' | 'wrong') => sections.reduce((n, s) => n + s[k], 0);
-  if (guessed !== null && guessedRight === null && !errors.guessedRight) errors.guessedRight = 'How many of them were right?';
-  if (guessed === null && guessedRight !== null && !errors.guessed) errors.guessed = 'How many did you guess?';
+  if (guesses !== null && guessedRight === null && !errors.guessedRight) errors.guessedRight = 'How many of them were right?';
+  if (guesses === null && guessedRight !== null && !errors.guessed) errors.guessed = 'How many did you guess?';
   // Only compare guesses with the sections once those are right themselves.
-  if (guessed !== null && guessedRight !== null && Object.keys(errors).length === 0) {
-    if (guessedRight > guessed) errors.guessedRight = `You guessed only ${guessed}`;
-    else if (guessedRight > sum('right') || guessed - guessedRight > sum('wrong')) errors.guessed = "Doesn't fit your right and wrong answers above";
+  if (guesses !== null && guessedRight !== null && Object.keys(errors).length === 0) {
+    if (guessedRight > guesses) errors.guessedRight = `You guessed only ${guesses}`;
+    else if (guessedRight > sum('right') || guesses - guessedRight > sum('wrong')) errors.guessed = "Doesn't fit your right and wrong answers above";
   }
 
   const fallback = d.kind === 'real' ? 'Real exam' : d.platform.trim() ? `${d.platform.trim()} mock` : 'Mock test';
@@ -240,7 +254,7 @@ export function readDraft(
       rank,
       takers,
       percentile,
-      guesses: guessed ? { total: guessed, right: guessedRight ?? 0 } : null,
+      guesses: guesses ? { total: guesses, right: guessedRight ?? 0 } : null,
     },
   };
 }

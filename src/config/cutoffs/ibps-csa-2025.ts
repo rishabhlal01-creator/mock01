@@ -3,13 +3,17 @@ import type { CutoffTable } from '../../engine/types';
 /**
  * Lowest Main exam scores provisionally allotted under CRP CSA-XV, from
  * Annexure B of the IBPS notice dated 2 March 2026. Chandigarh is missing
- * because its allotment was on hold by court order. Copy of the notice:
- * https://img2.freejobalert.com/news/2026/03/ibps-clerk-mains-cut-off-marks-69a52c97b65ba85887708.pdf
+ * because its allotment was on hold by court order. IBPS has taken the notice
+ * down, so the link is to a copy of the original file.
+ *
+ * Earlier years are left out: the official lists are gone, and only retyped
+ * tables on other sites remain.
  */
 export const ibpsCsa2025: CutoffTable = {
   year: '2025',
   outOf: 100,
   source: 'IBPS notice of 2 March 2026',
+  sourceUrl: 'https://img2.freejobalert.com/news/2026/03/ibps-clerk-mains-cut-off-marks-69a52c97b65ba85887708.pdf',
   categories: ['SC', 'ST', 'OBC (NCL)', 'EWS', 'General (UR)', 'Hearing (HI)', 'Orthopaedic (OC)', 'Visual (VI)', 'Intellectual (ID)', 'Ex-servicemen', 'Disabled ex-servicemen'],
   rows: {
     'Andaman & Nicobar': [null, null, 35.63, 31.88, 35.38, null, null, null, null, 37.38, null],

@@ -21,6 +21,13 @@ import { Segmented } from '../components/ui/Segmented';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/State';
 
+/** Shown where questions carry different marks, so each kind of number tells something else. */
+const METHOD_NOTE: Record<Draft['method'], string> = {
+  counts: 'Some questions carry 2 marks and some 1, so add your marks too if your result page shows them. Without them the score is an estimate.',
+  marks: 'Right and wrong are worked out as closely as your marks allow. If you know them, use “Right and wrong” instead.',
+  only: 'For a scorecard that shows nothing but marks. You will see your score and section cut-offs, but not accuracy, attempts or weak topics.',
+};
+
 /** What was typed but not saved yet, for each exam, so a refresh or a switch loses nothing. */
 const keptKey = (exam: ExamConfig) => (exam === exams[0] ? 'unsaved-result' : `unsaved-result:${exam.id}`);
 function kept(exam: ExamConfig): Draft | null {
@@ -136,7 +143,7 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
   }
 
   const ids = draft.scope === 'overall' ? [OVERALL] : exam.sections.map((s) => s.id);
-  const withTopics = draft.scope === 'sections' ? sections.filter((s) => s.right + s.wrong <= s.total) : [];
+  const withTopics = draft.scope === 'sections' ? sections.filter((s) => s.basis !== 'marks' && s.right + s.wrong <= s.total) : [];
   const test = { sections, pattern: draft.pattern };
   const score = overall(test, exam);
   const doubt = scoreDoubt(test, exam);
@@ -246,19 +253,18 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
                   { value: 'overall', label: 'Totals only' },
                 ]}
               />
-              {one && (
-                <Segmented
-                  label="Which numbers do you have?"
-                  value={draft.method}
-                  onChange={(method) => change({ method })}
-                  options={[
-                    { value: 'counts', label: 'Right and wrong' },
-                    { value: 'marks', label: 'Marks' },
-                  ]}
-                />
-              )}
+              <Segmented
+                label="Which numbers do you have?"
+                value={draft.method}
+                onChange={(method) => change({ method })}
+                options={[
+                  { value: 'counts', label: 'Right and wrong' },
+                  { value: 'marks', label: one ? 'Marks' : 'Marks and attempts' },
+                  ...(one ? [] : [{ value: 'only' as const, label: 'Only marks' }]),
+                ]}
+              />
             </div>
-            {!one && <p className="text-sm text-text-muted">Some questions carry 2 marks and some 1, so add your marks too if your result page shows them. Without them the score is an estimate.</p>}
+            {!one && <p className="text-sm text-text-muted">{METHOD_NOTE[draft.method]}</p>}
             {shown.sections && (
               <p role="alert" tabIndex={-1} className="rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
                 {shown.sections}.
@@ -268,18 +274,21 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
               {ids.map((id) => {
                 const s = draft.sections[id];
                 const section = paper.sections.find((x) => x.id === id);
+                const full = formatScore(section ? sectionMarks(section) : fullMarks(paper));
                 const field = (key: keyof SectionDraft, label: string, placeholder = '') => (
                   <NumberField label={label} placeholder={placeholder} value={s[key]} error={shown[`${id}.${key}`]} onChange={(v) => changeSection(id, { [key]: v })} />
                 );
                 return (
                   <fieldset key={id} className="min-w-0 py-5 first:pt-0 last:pb-0">
                     <legend className="float-left mb-3 w-full text-base font-medium">{section?.name ?? 'Whole test'}</legend>
-                    <div className={cn('clear-both grid grid-cols-2 gap-3', one ? 'sm:grid-cols-4' : 'sm:grid-cols-5')}>
-                      {!one || draft.method === 'counts' ? (
+                    <div className={cn('clear-both grid grid-cols-2 gap-3', !one && draft.method === 'counts' ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
+                      {draft.method === 'only' ? (
+                        field('marks', 'Marks', `of ${full}`)
+                      ) : draft.method === 'counts' ? (
                         <>
                           {field('right', 'Right')}
                           {field('wrong', 'Wrong')}
-                          {!one && field('marks', 'Marks', `of ${formatScore(section ? sectionMarks(section) : fullMarks(paper))}`)}
+                          {!one && field('marks', 'Marks', `of ${full}`)}
                         </>
                       ) : (
                         <>
@@ -288,13 +297,13 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
                         </>
                       )}
                       {field('minutes', 'Minutes used', `of ${minutesAllowed(id, paper)}`)}
-                      {field('total', 'Questions')}
+                      {draft.method !== 'only' && field('total', 'Questions')}
                     </div>
                   </fieldset>
                 );
               })}
             </div>
-            <p className="text-xs text-text-subtle">Skipped and unseen questions are worked out for you. Minutes{!one && ' and marks'} are optional.</p>
+            <p className="text-xs text-text-subtle">{draft.method === 'only' ? 'Minutes are optional.' : `Skipped and unseen questions are worked out for you. Minutes${!one && draft.method === 'counts' ? ' and marks' : ''} are optional.`}</p>
           </Block>
 
           {withTopics.length > 0 && (

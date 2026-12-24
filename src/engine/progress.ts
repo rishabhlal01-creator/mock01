@@ -1,4 +1,4 @@
-import { markingOf, overall, scoreOf, withPattern } from './score';
+import { markingOf, marksOnly, overall, scoreOf, withPattern, type Score } from './score';
 import type { ExamConfig, Result } from './types';
 
 const byDate = (a: Result, b: Result) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
@@ -30,7 +30,8 @@ export interface PlatformRow {
   name: string;
   tests: number;
   percent: number;
-  accuracy: number;
+  /** Null when only marks are known. */
+  accuracy: number | null;
 }
 
 /** Average result on each platform, most used first. */
@@ -45,9 +46,9 @@ export function platforms(results: Result[], exam: ExamConfig): PlatformRow[] {
   }
   return [...groups.values()]
     .map(({ name, list }) => {
-      const scores = list.map((r) => overall(r, exam));
-      const mean = (f: (s: (typeof scores)[number]) => number) => scores.reduce((n, s) => n + f(s), 0) / scores.length;
-      return { name, tests: list.length, percent: mean((s) => s.score / s.max), accuracy: mean((s) => s.accuracy) };
+      const mean = (of: Result[], f: (s: Score) => number) => of.reduce((n, r) => n + f(overall(r, exam)), 0) / of.length;
+      const counted = list.filter((r) => !marksOnly(r));
+      return { name, tests: list.length, percent: mean(list, (s) => s.score / s.max), accuracy: counted.length ? mean(counted, (s) => s.accuracy) : null };
     })
     .sort((a, b) => b.tests - a.tests || b.percent - a.percent);
 }

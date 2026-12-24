@@ -33,7 +33,8 @@ export function TopicsEditor({
   const current = sections.find((s) => s.sectionId === chosen) ?? sections[0];
   const config = exam.sections.find((s) => s.id === current.sectionId)!;
   const have = { right: current.right, wrong: current.wrong, skipped: current.total - current.right - current.wrong };
-  const error = errors[`topics.${config.id}`];
+  // Shown whichever section is open, so a problem never hides behind another tab.
+  const problems = sections.flatMap((x) => (errors[`topics.${x.sectionId}`] ? [{ id: x.sectionId, text: errors[`topics.${x.sectionId}`] }] : []));
 
   return (
     <div className="flex flex-col gap-5">
@@ -60,11 +61,12 @@ export function TopicsEditor({
             );
           })}
         </div>
-        {error && (
-          <p role="alert" className="mb-3 rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
-            {error}.
+        {problems.map((x) => (
+          <p key={x.id} role="alert" className="mb-3 rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
+            {x.id !== config.id && `${exam.sections.find((y) => y.id === x.id)!.shortName}: `}
+            {x.text}.
           </p>
-        )}
+        ))}
         <ul className="divide-y divide-border border-y border-border">
           {config.topics.map((t) => {
             const value = draft.topics[t.id] ?? emptyTopic;

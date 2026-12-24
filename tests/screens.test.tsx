@@ -100,12 +100,19 @@ describe('the report', () => {
     expect(screen.queryByRole('heading', { name: 'Topic map' })).toBeNull();
   });
 
-  it('names topics to work on before mistakes without a topic', async () => {
-    const english = sampleResult.sections.find((s) => s.sectionId === 'english')!;
-    await saveResult({ ...sampleResult, id: 'w1', sections: [{ ...english, right: 5, wrong: 15, topics: [{ topicId: 'idioms', right: 0, wrong: 2, skipped: 0 }] }] });
-    open('/report/w1');
-    const list = (await screen.findByRole('heading', { name: 'Work on these first' })).parentElement!;
-    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Idioms and phrases', 'English, topic not given']);
+  it('names topics to work on before unnamed mistakes, in IBPS only', async () => {
+    const at = async (examId: string, topicId: string) => {
+      chooseExam(examId);
+      const english = samples[examId].sections.find((x) => x.sectionId === 'english')!;
+      await saveResult({ ...samples[examId], id: examId, sections: [{ ...english, right: 5, wrong: 15, topics: [{ topicId, right: 0, wrong: 2, skipped: 0 }] }] });
+      open(`/report/${examId}`);
+      const list = (await screen.findByRole('heading', { name: 'Work on these first' })).parentElement!;
+      const names = within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+      cleanup();
+      return names;
+    };
+    expect(await at(exam.id, 'idioms')).toEqual(['English, topic not given', 'Idioms and phrases']);
+    expect(await at(ibps.id, 'cloze')).toEqual(['Cloze test', 'English, topic not given']);
   });
 
   it('remembers the target and shows a way to reach it', async () => {
@@ -228,7 +235,7 @@ describe('choosing IBPS CSA Mains', () => {
     await user.click(screen.getByRole('radio', { name: 'IBPS CSA Mains' }));
     expect(screen.getByRole('heading', { name: 'My bank mock' })).toBeInTheDocument();
     expect(screen.queryByText('My SSC mock')).toBeNull();
-    expect(screen.getByRole('row', { name: 'Total 160 200 125' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'About this exam' })).toBeInTheDocument();
     expect(localStorage.getItem('exam')).toBe(ibps.id);
   });
 
@@ -236,7 +243,7 @@ describe('choosing IBPS CSA Mains', () => {
     const user = userEvent.setup();
     chooseExam(ibps.id);
     all('/add');
-    expect(screen.queryByRole('radio', { name: 'Marks' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Only marks' })).toBeInTheDocument();
     const reasoning = within(screen.getByRole('group', { name: 'Reasoning Ability' }));
     await user.type(reasoning.getByLabelText('Right'), '20');
     await user.type(reasoning.getByLabelText('Wrong'), '4');
@@ -303,5 +310,35 @@ describe('choosing IBPS CSA Mains', () => {
     expect(await screen.findByText('Restored 2 results in SSC CGL Tier 1 and IBPS CSA Mains.')).toBeInTheDocument();
     expect(await listResults(ibps.id)).toHaveLength(1);
     expect(await getTargets()).toEqual({ [ibps.id]: 90 });
+  });
+
+  it('reports on a scorecard with only marks, without made-up accuracy', async () => {
+    const user = userEvent.setup();
+    chooseExam(ibps.id);
+    all('/add');
+    await user.click(screen.getByRole('radio', { name: 'Real exam' }));
+    await user.click(screen.getByRole('radio', { name: 'Only marks' }));
+    for (const [i, v] of ['16.25', '23.5', '27.75', '18.5'].entries()) await user.type(screen.getAllByLabelText('Marks')[i], v);
+    await user.click(screen.getByRole('button', { name: 'See my report' }));
+    expect(await screen.findByRole('heading', { name: 'Your marks, and nothing else' })).toBeInTheDocument();
+    for (const gone of ['Accuracy', 'Attempted']) expect(screen.queryByText(gone)).toBeNull();
+    for (const gone of ['Where your marks went', 'What to attempt first', 'Was guessing worth it?']) expect(screen.queryByRole('heading', { name: gone })).toBeNull();
+    await user.selectOptions(screen.getByLabelText('State you applied for'), 'Uttar Pradesh');
+    await user.selectOptions(screen.getByLabelText('Category'), 'General (UR)');
+    expect(screen.getByText(/You are 0.75 above it/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('State you applied for'), 'Ladakh');
+    await user.selectOptions(screen.getByLabelText('Category'), 'SC');
+    expect(screen.getByText(/Not available/)).toBeInTheDocument();
+  });
+
+  it('never compares raw mock marks with a normalised cut-off as equals', async () => {
+    const user = userEvent.setup();
+    chooseExam(ibps.id);
+    await saveResult({ ...ibpsSample, id: 'raw' });
+    all('/report/raw');
+    await user.selectOptions(await screen.findByLabelText('State you applied for'), 'Uttar Pradesh');
+    await user.selectOptions(screen.getByLabelText('Category'), 'General (UR)');
+    expect(screen.getByText(/Very roughly, you are 0.75 above it/)).toBeInTheDocument();
+    expect(screen.getByText(/different scales/)).toBeInTheDocument();
   });
 });

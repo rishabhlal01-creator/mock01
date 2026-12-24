@@ -6,9 +6,9 @@ import { samples } from '../src/config/sample';
 import { makeBackup, readBackup } from '../src/engine/backup';
 import { addDays } from '../src/engine/dates';
 import { changePattern, draftFrom, emptyDraft, readDraft } from '../src/engine/draft';
-import { areas, breakEven, checkMinimums, diagnose, gainFrom, markFlow, topicAreas, trend } from '../src/engine/insights';
-import { buildPlan, stepText } from '../src/engine/plan';
-import { fullMarks, markingOf, marksRange, minutesAllowed, oneMarking, overall, scoreDoubt, sectionMarks, withPattern } from '../src/engine/score';
+import { areas, attemptOrder, breakEven, checkMinimums, diagnose, gainFrom, markFlow, routeToTarget, timeAdvice, topicAreas, trend } from '../src/engine/insights';
+import { buildPlan, daysOf, planProgress, priorities, stepsOf, stepText } from '../src/engine/plan';
+import { fullMarks, isNormalised, markingOf, marksOnly, marksRange, minutesAllowed, oneMarking, overall, rightRange, scoreDoubt, sectionMarks, withPattern } from '../src/engine/score';
 import { OVERALL, type Result } from '../src/engine/types';
 import { readSheet, template, toCsv } from '../src/importers/sheet';
 import { readResultText } from '../src/importers/text';
@@ -100,6 +100,46 @@ describe('scores when questions carry different marks', () => {
   });
 });
 
+describe('worked examples, by hand', () => {
+  // Average question: Awareness 1.25, English 1, Reasoning 1.5, Quant 1.25. A wrong answer loses a quarter of that.
+  const test: Result = { ...sample, sections: [['general-awareness', 16, 8], ['english', 24, 8], ['reasoning', 20, 4], ['quantitative-aptitude', 12, 4]].map(([id, right, wrong]) => ({ sectionId: String(id), total: 40, right: Number(right), wrong: Number(wrong), minutes: null, topics: [] })) };
+  const by = Object.fromEntries(areas(test, exam).map((a) => [a.id, a]));
+  it('scores each section with its own marks', () => {
+    // 20 − 2.5, 24 − 2, 30 − 1.5, 15 − 1.25
+    expect(test.sections.map((s) => overall({ sections: [s], pattern: '2026' }, exam).score)).toEqual([17.5, 22, 28.5, 13.75]);
+    expect(overall(test, exam).score).toBe(81.75);
+  });
+  it('counts marks lost with each section’s own penalty', () => {
+    expect(by.english.lost).toBe(8 * 1.25 + 8 * 1);
+    expect(by.reasoning.lost).toBe(4 * 1.875 + 16 * 1.5);
+    expect(Object.values(by).reduce((n, a) => n + a.lost, 0)).toBe(200 - 81.75);
+  });
+  it('values improvement by section: one skipped question turned right', () => {
+    // Reasoning has 16 skipped and 4 wrong. One more right removes 1/20 of each: 1.5 + 0.2 × 0.375.
+    expect(gainFrom(by.reasoning, 21)).toBeCloseTo(1.575);
+    expect(gainFrom(by.english, 25)).toBeCloseTo(1 + 0.5 * 0.25);
+  });
+  it('closes a gap with those same values, and plans by them', () => {
+    const { steps, covered } = routeToTarget(areas(test, exam), 10);
+    expect(covered).toBeCloseTo(steps.reduce((n, s) => n + gainFrom(s.area, s.area.right + s.extra), 0));
+    // Same misses in a section: a Reasoning question is worth 1.5 times an English one.
+    const same = (id: string) => priorities([{ ...test, sections: [{ sectionId: id, total: 40, right: 20, wrong: 0, minutes: null, topics: [] }] }], exam);
+    const stake = (id: string) => same(id).reduce((n, p) => n + p.stake / exam.sections.flatMap((s) => s.topics).find((t) => t.id === p.topicId)!.perPaper, 0) / same(id).length;
+    expect(stake('reasoning') / stake('english')).toBeCloseTo(1.5);
+  });
+});
+
+describe('facts and sources', () => {
+  const about = exam.about!;
+  it('gives every fact a source link and a date', () => {
+    expect(about.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const key of [...about.facts.map((f) => f.source), ...about.estimates.flatMap((e) => e.sources)]) expect(about.sources[key]?.url, key).toMatch(/^https:/);
+  });
+  it('gives every topic a range, a method and a common mistake', () => {
+    for (const t of exam.sections.flatMap((s) => s.topics)) for (const k of ['asked', 'learn', 'practise', 'timed', 'revise', 'mistake'] as const) expect(t[k], `${t.id} ${k}`).toBeTruthy();
+  });
+});
+
 describe('advice for this exam', () => {
   it('does not call a good Mains attempt a slow one', () => {
     // 60% attempted at 88% accuracy: above what analysts called good in 2025.
@@ -120,11 +160,61 @@ describe('advice for this exam', () => {
     // Several short topics, not two long ones.
     expect(w.items.length).toBeGreaterThanOrEqual(4);
   });
-  it('drops "redo after 10 days" when the exam is sooner than that', () => {
+  it('asks only for a timed set and a reread in the last days', () => {
+    const p = buildPlan([sample], exam, { examDate: addDays(day, 3), hoursPerDay: 4, daysPerWeek: 6 }, day, 1);
     const [section] = exam.sections;
-    expect(stepText('revise', section.topics[0], section, 3)).not.toContain('10 days');
-    expect(stepText('revise', section.topics[0], section, 40)).toContain('10 days');
-    expect(stepText('revise', section.topics[0], section)).toContain('10 days');
+    expect(stepsOf(p, exam)).toEqual(['timed', 'revise']);
+    expect(stepText('revise', section.topics[0], section, true)).toContain('Reread: RBI');
+    expect(stepText('revise', section.topics[0], section)).toBe(section.topics[0].revise);
+    expect(planProgress(p, exam).total).toBe(p.weeks[0].items.length * 2);
+    const long = buildPlan([sample], exam, { examDate: addDays(day, 30), hoursPerDay: 4, daysPerWeek: 6 }, day, 1);
+    expect(stepsOf(long, exam)).toHaveLength(4);
+  });
+  it('plans every day up to the exam: all hours placed, one mock a day at most, none on the last day', () => {
+    for (const [left, hours, perWeek] of [[3, 4, 6], [24, 3, 6], [45, 1.5, 5], [10, 2, 7], [1, 2, 6]]) {
+      const p = buildPlan([sample], exam, { examDate: addDays(day, left), hoursPerDay: hours, daysPerWeek: perWeek }, day, 1);
+      const eve = addDays(day, left - 1);
+      for (const w of p.weeks) {
+        const days = daysOf(p, w, exam);
+        const tasks = days.flatMap((d) => d.tasks);
+        for (const x of w.items) expect(tasks.reduce((n, t) => n + (t.kind === 'topic' && t.topicId === x.topicId ? t.hours : 0), 0), x.topicId).toBeCloseTo(x.hours);
+        expect(tasks.filter((t) => t.kind === 'mock')).toHaveLength(w.mocks);
+        for (const d of days) {
+          expect(d.date <= eve, `${d.date} is before the exam`).toBe(true);
+          if (d.date === eve && left > 1) expect(d.tasks.some((t) => t.kind === 'mock')).toBe(false);
+        }
+      }
+    }
+  });
+  it('spreads a topic over days, about two hours at a time', () => {
+    const p = buildPlan([sample], exam, { examDate: addDays(day, 70), hoursPerDay: 4, daysPerWeek: 6 }, day, 1);
+    const days = daysOf(p, p.weeks[0], exam);
+    const topics = days.flatMap((d) => d.tasks.filter((t) => t.kind === 'topic'));
+    // Three at most, and only to use up the week's last hours.
+    expect(topics.filter((t) => t.hours > 2).length).toBeLessThanOrEqual(1);
+    for (const t of topics) expect(t.hours).toBeLessThanOrEqual(3);
+    const first = topics.filter((t) => t.topicId === p.weeks[0].items[0].topicId);
+    expect(first.map((t) => t.steps)).toEqual([['learn', 'practise'], ['timed', 'revise']]);
+  });
+  it('orders question sets by the student’s own accuracy, then by how quick they are', () => {
+    const reasoning = exam.sections.find((s) => s.id === 'reasoning')!;
+    const ids = (list: { id: string }[]) => list.map((t) => t.id);
+    const none = attemptOrder({ sectionId: 'reasoning', total: 40, right: 20, wrong: 5, minutes: null, topics: [] }, reasoning);
+    expect(ids(none.last)).toEqual(['puzzles', 'seating']);
+    expect(ids(none.first)).toContain('syllogism');
+    const topics = [{ topicId: 'syllogism', right: 1, wrong: 3, skipped: 0 }, { topicId: 'critical', right: 6, wrong: 1, skipped: 0 }, { topicId: 'seating', right: 5, wrong: 0, skipped: 0 }, { topicId: 'coding', right: 1, wrong: 0, skipped: 3 }];
+    const mine = attemptOrder({ sectionId: 'reasoning', total: 40, right: 13, wrong: 4, minutes: null, topics }, reasoning);
+    expect(ids(mine.last)).toContain('syllogism'); // quick, but 1 of 4 right
+    expect(ids(mine.first)).toContain('critical');
+    expect(ids(mine.then)).toEqual(expect.arrayContaining(['seating', 'coding'])); // a long set even when sure; one answer proves nothing
+  });
+  it('gives time advice inside each section’s own limit', () => {
+    const ga = exam.sections[0];
+    const at = (minutes: number | null, right: number, wrong: number) => timeAdvice({ sectionId: ga.id, total: 40, right, wrong, minutes, topics: [] }, ga);
+    expect(at(15, 15, 5)).toBe('5 minutes of 20 unused. At your pace of 45 seconds each, that is 6 more questions.');
+    expect(at(20, 12, 3)).toBe('You take 80 seconds a question. To attempt 25 in 20 minutes, aim for 48, or leave long sets sooner.');
+    expect(at(20, 20, 6)).toContain('attempted enough');
+    expect(at(null, 20, 6)).toBeNull();
   });
   it('counts three hours for a 125-minute mock and its review', () => {
     const p = buildPlan([sample], exam, { examDate: addDays(day, 70), hoursPerDay: 3, daysPerWeek: 6 }, day, 1);
@@ -172,10 +262,65 @@ describe('the form and imports', () => {
     const r = readResultText(page, exam);
     expect(r).toMatchObject({ ok: true, data: { sections: { [OVERALL]: { total: 160, right: 76, wrong: 23, marks: 86.25 } }, rank: 1860, takers: 11200 } });
   });
-  it('reads one section at a time, and notices a whole-test page', () => {
-    const r = readResultText('Reasoning Score: 27.75/60 Correct 20 Incorrect 4 Skipped 16 Time taken: 35:00', exam, 'reasoning');
-    expect(r).toMatchObject({ ok: true, data: { sections: { reasoning: { total: 40, right: 20, wrong: 4, marks: 27.75, minutes: 35 } } } });
-    expect(readResultText('Correct 76/160 Incorrect 23/160 Skipped 61/160', exam, 'reasoning')).toMatchObject({ ok: false, error: expect.stringContaining('whole test') });
+  const everySection = {
+    'general-awareness': { total: 40, right: 15, wrong: 8, marks: 16.25, minutes: 17 },
+    english: { total: 40, right: 25, wrong: 6, marks: 23.5, minutes: 34 },
+    reasoning: { total: 40, right: 20, wrong: 4, marks: 27.75, minutes: 35 },
+    'quantitative-aptitude': { total: 40, right: 16, wrong: 5, marks: 18.5, minutes: 35 },
+  };
+  const table = [
+    ['Section', 'Score', 'Attempted', 'Correct', 'Incorrect', 'Accuracy', 'Time'],
+    ['General/ Financial Awareness', '16.25 / 50', '23/40', '15', '8', '65.2%', '16m 40s'],
+    ['English Language', '23.5 / 40', '31/40', '25', '6', '80.6%', '34:00'],
+    ['Reasoning Ability & Computer Aptitude', '27.75 / 60', '24/40', '20', '4', '83.3%', '35:00'],
+    ['Quantitative Aptitude', '18.5 / 50', '21/40', '16', '5', '76.2%', '34m 50s'],
+  ];
+  it.each([
+    ['a table copied with tabs', table.map((r) => r.join('\t')).join('\n')],
+    ['a table copied one cell to a line', table.flat().join('\n')],
+    ['a card for each section', table.slice(1).map((r) => `${r[0]}\nScore ${r[1]}\nCorrect ${r[3]}\nIncorrect ${r[4]}\nAttempted ${r[2]}\nTime taken ${r[6]}`).join('\n')],
+  ])('reads every section from %s', (_, body) => {
+    const r = readResultText(`My result\nYour Score 86 / 200\nCorrect 76/160\nIncorrect 23/160\nRank 1860 / 11200\n${body}`, exam);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.data.sections).toEqual(everySection);
+    expect(r.data).toMatchObject({ rank: 1860, notes: [] });
+    expect(readDraft(fillDraft({ ...emptyDraft(exam), date: day }, r.data, exam), exam, day).errors).toEqual({});
+  });
+  it('says which sections it could not read, and never reads sections for SSC CGL', () => {
+    expect(readResultText('Section\tCorrect\tWrong\nEnglish\t25\t6', exam)).toMatchObject({ ok: true, data: { sections: { english: { right: 25, wrong: 6 } }, notes: [expect.stringContaining('Only English')] } });
+    expect(readResultText('English\nCorrect 20 Wrong 4 Attempted 24', sscCglTier1)).toMatchObject({ ok: true, data: { sections: { [OVERALL]: { right: 20, wrong: 4 } } } });
+  });
+  it('works out right and wrong from marks and attempts, and admits when several fit', () => {
+    const d = { ...emptyDraft(exam), date: day, method: 'marks' as const };
+    d.sections.reasoning = { ...d.sections.reasoning, marks: '27.75', attempted: '24' };
+    d.sections.english = { ...d.sections.english, marks: '23.5', attempted: '31' };
+    const { errors, sections } = readDraft(d, exam, day);
+    expect(errors).toEqual({});
+    expect(sections[0]).toEqual({ sectionId: 'english', total: 40, right: 25, wrong: 6, marks: 23.5, minutes: null, topics: [] });
+    expect(sections[1]).toMatchObject({ basis: 'attempts', marks: 27.75 });
+    const range = rightRange('reasoning', 27.75, 24, 40, exam)!;
+    expect(range.from).toBeLessThanOrEqual(20);
+    expect(range.to).toBeGreaterThanOrEqual(20);
+    expect(sections[1].right).toBe(range.best);
+    d.sections.reasoning.marks = '55';
+    expect(readDraft(d, exam, day).errors['reasoning.marks']).toContain("isn't possible");
+  });
+  it('takes a scorecard with only marks, and invents nothing from it', () => {
+    const d = { ...emptyDraft(exam), date: day, kind: 'real' as const, method: 'only' as const };
+    for (const [id, marks] of [['general-awareness', '16.25'], ['english', '23.5'], ['reasoning', '27.75'], ['quantitative-aptitude', '18.5']]) d.sections[id] = { ...d.sections[id], marks };
+    const { errors, sections, fields } = readDraft(d, exam, day);
+    expect(errors).toEqual({});
+    const card: Result = { ...fields, sections, id: 'card', createdAt: 1 };
+    expect([marksOnly(card), isNormalised(card), isNormalised({ ...card, kind: 'mock' })]).toEqual([true, true, false]);
+    expect(overall(card, exam)).toMatchObject({ score: 86, max: 200 });
+    expect(areas(card, exam)).toEqual([]);
+    expect(priorities([card], exam)).toEqual([]);
+    expect(trend([card], exam)[0]).toMatchObject({ percent: 0.43, accuracy: null });
+    expect(checkMinimums(card, exam, { english: 25 })[0].margin).toBe(-1.5);
+    expect(readDraft(draftFrom(card, exam), exam, day).sections).toEqual(sections);
+    expect(readBackup(makeBackup({ results: [card], targets: {}, plans: [] }, new Date(0)), exams)).toMatchObject({ ok: true, skipped: 0, backup: { results: [card] } });
+    d.sections.english.marks = '41';
+    expect(readDraft(d, exam, day).errors['english.marks']).toBe('This section has 40 marks');
   });
   it('reads a spreadsheet with a marks column', () => {
     const rows = template('topics', exam);

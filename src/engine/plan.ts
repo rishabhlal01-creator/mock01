@@ -60,7 +60,7 @@ const WORTH_IT = 1; // marks per paper below which a topic is left alone
 const DEFAULT_WEEKS = 8;
 const MAX_WEEKS = 26;
 const TOPIC_HOURS_A_WEEK = 4; // spread a big topic over weeks; long single stretches don't stick
-const LAST_DAYS_HOURS = 2; // in the last week, touch more topics instead of going deep
+const SITTING_HOURS = 2; // most on one topic in a day, and in a guided exam's last week
 const LEAST_SHARE = 0.4; // when time is short, topics shrink to this share of their full hours
 
 /** Hours for one full mock: the paper itself, plus an hour to go through it. */
@@ -76,7 +76,7 @@ export function priorities(results: Result[], exam: ExamConfig): Priority[] {
   return exam.sections
     .flatMap((section) => {
       const m = section.marking;
-      const parts = recent.flatMap((r) => r.sections.filter((s) => s.sectionId === section.id)).slice(0, RECENT);
+      const parts = recent.flatMap((r) => r.sections.filter((s) => s.sectionId === section.id && s.basis !== 'marks')).slice(0, RECENT);
       const total = parts.reduce((n, s) => n + s.total, 0);
       if (total === 0) return [];
       const missed = parts.reduce((n, s) => n + s.total - s.right, 0);
@@ -122,6 +122,12 @@ export function priorities(results: Result[], exam: ExamConfig): Priority[] {
     .sort((a, b) => b.stake - a.stake || a.topicId.localeCompare(b.topicId));
 }
 
+/** The last week before a guided exam: revision of what is worth most, not a course. */
+export const isShort = (exam: ExamConfig, prefs: PlanPrefs, start: string): boolean => Boolean(exam.guided && prefs.examDate) && weeksUntil(start, prefs.examDate) === 1;
+
+/** The steps a plan asks for: with days to go, there is only time to test and reread. */
+export const stepsOf = (plan: StudyPlan, exam: ExamConfig): readonly Step[] => (isShort(exam, plan.prefs, plan.start) ? ['timed', 'revise'] : STEPS);
+
 export function weeksUntil(start: string, examDate: string | null): number {
   if (!examDate) return DEFAULT_WEEKS;
   return Math.min(MAX_WEEKS, Math.max(1, Math.ceil(daysBetween(start, examDate) / 7)));
@@ -147,8 +153,9 @@ export function buildPlan(
   const count = weeksUntil(start, prefs.examDate);
   const finalWeeks = count < 2 ? 0 : count < 5 ? 1 : Math.min(4, Math.round(count * 0.2));
   const mock = mockHours(exam);
-  // With less than a week to go, count only the days that are left.
-  const days = prefs.examDate ? Math.min(prefs.daysPerWeek, Math.max(1, daysBetween(start, prefs.examDate))) : prefs.daysPerWeek;
+  const short = isShort(exam, prefs, start);
+  // In a guided exam's last week, count only the days that are left.
+  const days = short ? Math.min(prefs.daysPerWeek, Math.max(1, daysBetween(start, prefs.examDate!))) : prefs.daysPerWeek;
   const perWeek = Math.max(1, Math.floor(prefs.hoursPerDay * days));
 
   const weeks = Array.from({ length: count }, (_, i): PlanWeek => {
@@ -164,7 +171,7 @@ export function buildPlan(
   const available = weeks.reduce((n, w) => n + (w.kind === 'study' ? free(w) : 0), 0);
   const needed = all.reduce((n, p) => n + p.hours, 0);
   const share = Math.min(1, Math.max(LEAST_SHARE, available / Math.max(1, needed)));
-  const most = prefs.examDate && count === 1 ? LAST_DAYS_HOURS : Infinity;
+  const most = short ? SITTING_HOURS : Infinity;
   const queue = all.map((p) => ({ ...p, left: Math.min(most, Math.max(2, Math.round(p.hours * share))) }));
 
   for (const week of weeks) {
@@ -245,11 +252,60 @@ export function findTopic(exam: ExamConfig, id: string): { topic: Topic; section
   return null;
 }
 
-/** What to do for one step of one topic. `daysLeft` counts from the start of its week to the exam. */
-export function stepText(step: Step, topic: Topic, section: ExamConfig['sections'][number], daysLeft: number | null = null): string {
-  // Coming back after 10 days is no use when the exam is sooner.
-  if (step === 'revise' && daysLeft !== null && daysLeft <= 10) return 'Go over your wrong ones again, once, before the exam.';
-  return step === 'learn' ? topic.learn : section.method[step];
+/** What to do for one step of one topic. */
+export function stepText(step: Step, topic: Topic, section: ExamConfig['sections'][number], short = false): string {
+  if (short && step === 'revise') return `Reread: ${topic.learn}.`;
+  return topic[step] ?? (step === 'learn' ? topic.learn : section.method[step]);
+}
+
+export type DayTask = { kind: 'topic'; topicId: string; hours: number; steps: Step[] } | { kind: 'mock' } | { kind: 'revise'; hours: number };
+
+/** Splits a week into days: topics first, mocks spread out but never on the day before the exam, revision last. */
+export function daysOf(plan: StudyPlan, week: PlanWeek, exam: ExamConfig): { date: string; tasks: DayTask[] }[] {
+  const left = plan.prefs.examDate ? daysBetween(week.start, plan.prefs.examDate) : Infinity;
+  const count = Math.max(1, Math.min(plan.prefs.daysPerWeek, left));
+  const days = Array.from({ length: count }, (_, i) => ({ date: addDays(week.start, i), free: plan.prefs.hoursPerDay, tasks: [] as DayTask[] }));
+  const mockDays = left <= count && count > 1 ? count - 1 : count;
+  for (let k = 0; k < week.mocks; k++) {
+    const day = days[Math.max(0, Math.round(((k + 1) * mockDays) / week.mocks) - 1)];
+    day.tasks.push({ kind: 'mock' });
+    day.free -= mockHours(exam);
+  }
+  /** Fills free hours in order; what doesn't fit goes to the emptiest day. */
+  const place = (hours: number, order: typeof days, add: (day: (typeof days)[number], hours: number) => void) => {
+    for (const most of [SITTING_HOURS, Infinity]) {
+      for (const day of order) {
+        const take = Math.min(hours, day.free, most);
+        if (take <= 0) continue;
+        add(day, take);
+        day.free -= take;
+        hours -= take;
+      }
+    }
+    if (hours > 0) {
+      const day = order.reduce((a, b) => (b.free > a.free ? b : a));
+      add(day, hours);
+      day.free -= hours;
+    }
+  };
+  if (week.reviseHours > 0) place(week.reviseHours, [...days].reverse(), (day, hours) => day.tasks.push({ kind: 'revise', hours }));
+  for (const item of week.items) {
+    const parts: Extract<DayTask, { kind: 'topic' }>[] = [];
+    place(item.hours, days, (day, hours) => {
+      const same = parts.find((p) => day.tasks.includes(p));
+      if (same) same.hours += hours;
+      else {
+        const part: DayTask = { kind: 'topic', topicId: item.topicId, hours, steps: [] };
+        parts.push(part);
+        day.tasks.push(part);
+      }
+    });
+    // Learn on the first day, test and revise on the last.
+    const steps = stepsOf(plan, exam);
+    if (parts.length === 1) parts[0].steps = [...steps];
+    else parts.forEach((p, i) => (p.steps = i === 0 ? steps.slice(0, -2).length ? steps.slice(0, 2) : steps.slice(0, 1) : i === parts.length - 1 ? steps.slice(-2) : ['practise']));
+  }
+  return days.map(({ date, tasks }) => ({ date, tasks: tasks.sort((a, b) => 'trm'.indexOf(a.kind[0]) - 'trm'.indexOf(b.kind[0])) }));
 }
 
 /** Which week today falls in; -1 before the plan, and past the last index after it. */
@@ -257,10 +313,11 @@ export function currentWeek(plan: StudyPlan, day: string): number {
   return Math.floor(daysBetween(plan.start, day) / 7);
 }
 
-export function planProgress(plan: StudyPlan): { done: number; total: number } {
+export function planProgress(plan: StudyPlan, exam: ExamConfig): { done: number; total: number } {
+  const steps = stepsOf(plan, exam);
   const topics = new Set(plan.weeks.flatMap((w) => w.items.map((x) => x.topicId)));
   return {
-    done: [...topics].reduce((n, id) => n + (plan.done[id]?.length ?? 0), 0),
-    total: topics.size * STEPS.length,
+    done: [...topics].reduce((n, id) => n + steps.filter((s) => plan.done[id]?.includes(s)).length, 0),
+    total: topics.size * steps.length,
   };
 }

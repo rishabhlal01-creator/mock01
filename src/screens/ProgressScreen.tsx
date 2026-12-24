@@ -43,6 +43,7 @@ export function ProgressScreen() {
   }
   const { results, target } = state;
   const points = trend(results, exam);
+  const counted = points.flatMap((p) => p.accuracy ?? []);
   const max = fullMarks(exam);
   const lines = sectionLines(results, exam).filter((l) => l.points.length > 0);
   const moved = movers(results, exam);
@@ -73,7 +74,7 @@ export function ProgressScreen() {
                 <Stat label="Results" value={results.length} />
                 <Stat label="Best" value={formatPercent(Math.max(...points.map((p) => p.percent)))} note="of full marks" />
                 <Stat label="Latest" value={formatPercent(points.at(-1)!.percent)} note={points.length > 1 ? `${formatChange(Math.round((points.at(-1)!.percent - points[0].percent) * 100))} points since your first` : undefined} />
-                <Stat label="Average accuracy" value={formatPercent(points.reduce((n, p) => n + p.accuracy, 0) / points.length)} />
+                {counted.length > 0 && <Stat label="Average accuracy" value={formatPercent(counted.reduce((n, a) => n + a, 0) / counted.length)} />}
               </dl>
             </Card>
             {points.length > 1 && (
@@ -149,7 +150,7 @@ export function ProgressScreen() {
                         <td className="py-3">{s.name}</td>
                         <td className="py-3 text-right">{s.tests}</td>
                         <td className="py-3 text-right">{formatPercent(s.percent)}</td>
-                        <td className="py-3 text-right">{formatPercent(s.accuracy)}</td>
+                        <td className="py-3 text-right">{s.accuracy === null ? '–' : formatPercent(s.accuracy)}</td>
                       </tr>
                     ))}
                   </tbody>

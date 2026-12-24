@@ -40,6 +40,8 @@ export function readResult(v: unknown, exams: ExamConfig[]): Result | null {
     if (!config && s.sectionId !== OVERALL) return null;
     if (!whole(s.total) || !whole(s.right) || !whole(s.wrong) || s.total === 0 || s.right + s.wrong > s.total) return null;
     if (s.minutes !== null && !amount(s.minutes)) return null;
+    if (s.basis !== undefined && s.basis !== 'attempts' && s.basis !== 'marks') return null;
+    if (s.basis === 'marks' && (s.marks === undefined || s.right > 0 || s.wrong > 0)) return null;
     if (s.marks !== undefined && !(typeof s.marks === 'number' && Math.abs(s.marks) <= fullMarks(exam))) return null;
     const topics: Result['sections'][number]['topics'] = [];
     for (const t of s.topics as unknown[]) {
@@ -48,7 +50,7 @@ export function readResult(v: unknown, exams: ExamConfig[]): Result | null {
     }
     const sum = (k: 'right' | 'wrong' | 'skipped') => topics.reduce((n, t) => n + t[k], 0);
     if (sum('right') > s.right || sum('wrong') > s.wrong || sum('skipped') > s.total - s.right - s.wrong) return null;
-    sections.push({ sectionId: s.sectionId, total: s.total, right: s.right, wrong: s.wrong, ...(s.marks !== undefined && { marks: s.marks as number }), minutes: s.minutes as number | null, topics });
+    sections.push({ sectionId: s.sectionId, ...(s.basis !== undefined && { basis: s.basis }), total: s.total, right: s.right, wrong: s.wrong, ...(s.marks !== undefined && { marks: s.marks as number }), minutes: s.minutes as number | null, topics });
   }
   if (seen.has(OVERALL) && seen.size > 1) return null;
   const g = v.guesses;

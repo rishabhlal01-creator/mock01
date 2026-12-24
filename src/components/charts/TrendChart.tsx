@@ -55,7 +55,7 @@ export function TrendChart({ points, target }: { points: TrendPoint[]; target?: 
                     <p className="text-text-muted">
                       Score {formatScore(p.score)} / {p.max} ({formatPercent(p.percent)})
                     </p>
-                    <p className="text-text-muted">Accuracy {formatPercent(p.accuracy)}</p>
+                    {p.accuracy !== null && <p className="text-text-muted">Accuracy {formatPercent(p.accuracy)}</p>}
                   </div>
                 );
               }}
@@ -98,7 +98,7 @@ export function TrendChart({ points, target }: { points: TrendPoint[]; target?: 
                 <td className="py-2 text-right">
                   {formatScore(p.score)} / {p.max}
                 </td>
-                <td className="py-2 text-right">{formatPercent(p.accuracy)}</td>
+                <td className="py-2 text-right">{p.accuracy === null ? '–' : formatPercent(p.accuracy)}</td>
               </tr>
             ))}
           </tbody>
