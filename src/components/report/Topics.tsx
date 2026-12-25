@@ -15,6 +15,7 @@ function costNote(exam: ExamConfig): string {
   const m = oneMarking(exam);
   if (m) return `A wrong answer costs ${formatScore(m.correct - m.wrong)} marks: the ${formatScore(m.correct)} you missed and the ${formatScore(-m.wrong)} penalty. A skipped one costs ${formatScore(m.correct)}.`;
   const usual = markingOf(OVERALL, exam);
+  if (usual.penaltyVaries) return `A wrong answer costs the ${formatScore(usual.correct)} marks you missed, plus the penalty: ${exam.penaltyNote}, shared evenly over your wrong answers in that section. A skipped one costs ${formatScore(usual.correct)}.`;
   return `A wrong answer costs the question's marks and a ${formatPercent(-usual.wrong / usual.correct)} penalty. A skipped one costs only its marks. Questions carry different marks, so these are averages for each section.`;
 }
 

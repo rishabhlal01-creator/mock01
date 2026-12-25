@@ -67,5 +67,67 @@ const ibpsCsa: Result = {
   ],
 };
 
+const xat: Result = {
+  id: 'sample',
+  examId: 'xat',
+  pattern: '2027',
+  kind: 'mock',
+  platform: 'Sample',
+  name: 'Sample mock',
+  date: '2026-12-12',
+  createdAt: 0,
+  rank: 1310,
+  takers: 9700,
+  percentile: 86.5,
+  guesses: { total: 8, right: 2 },
+  sections: [
+    {
+      sectionId: 'verbal', total: 26, right: 11, wrong: 5, percentile: 85.2, minutes: 68,
+      topics: [t('xat-rc', 6, 3, 6), t('xat-cr', 1, 1, 1), t('xat-poem', 1, 0, 1), t('xat-grammar', 2, 0, 0), t('xat-jumbles', 0, 1, 1), t('xat-vocab', 1, 0, 0), t('xat-visual', 0, 0, 1)],
+    },
+    {
+      sectionId: 'decision', total: 21, right: 9, wrong: 6, percentile: 71.4, minutes: 50,
+      topics: [t('xat-dm-business', 3, 2, 1), t('xat-dm-people', 2, 2, 2), t('xat-dm-policy', 3, 1, 2), t('xat-dm-personal', 1, 1, 1)],
+    },
+    {
+      sectionId: 'quant', total: 28, right: 10, wrong: 3, percentile: 88.9, minutes: 52,
+      topics: [t('xat-di', 4, 0, 5), t('xat-arithmetic', 3, 1, 0), t('xat-geometry', 0, 1, 4), t('xat-numbers', 1, 0, 3), t('xat-algebra', 1, 1, 1), t('xat-modern', 0, 0, 2), t('xat-sufficiency', 1, 0, 0)],
+    },
+    {
+      sectionId: 'gk', total: 20, right: 8, wrong: 10, minutes: 10,
+      topics: [t('xat-gk-business', 2, 2, 0), t('xat-gk-news', 1, 2, 1), t('xat-gk-people', 1, 3, 0), t('xat-gk-static-business', 2, 2, 0), t('xat-gk-static', 2, 1, 1)],
+    },
+  ],
+};
+
+const cat: Result = {
+  id: 'sample',
+  examId: 'cat',
+  pattern: '2026',
+  kind: 'mock',
+  platform: 'Sample',
+  name: 'Sample mock',
+  date: '2026-11-15',
+  createdAt: 0,
+  rank: null,
+  takers: null,
+  percentile: null,
+  guesses: { total: 7, right: 1 },
+  sections: [
+    {
+      sectionId: 'varc', total: 24, right: 13, wrong: 6, marks: 35, minutes: 40,
+      topics: [t('cat-rc', 10, 4, 2), t('cat-jumbles', 0, 2, 1), t('cat-cloze', 2, 0, 1), t('cat-summary', 1, 0, 1)],
+    },
+    {
+      sectionId: 'dilr', total: 22, right: 5, wrong: 5, marks: 12, minutes: 40,
+      topics: [t('cat-charts', 2, 1, 2), t('cat-missing', 2, 1, 2), t('cat-arrangement', 1, 1, 2), t('cat-games', 0, 1, 3), t('cat-networks', 0, 1, 2), t('cat-venn', 0, 0, 1)],
+    },
+    {
+      sectionId: 'qa', total: 22, right: 8, wrong: 4, marks: 21, minutes: 40,
+      topics: [t('cat-percent', 2, 0, 1), t('cat-ratio', 2, 0, 0), t('cat-work', 1, 0, 0), t('cat-speed', 0, 1, 1), t('cat-equations', 1, 1, 1), t('cat-functions', 1, 0, 2), t('cat-progressions', 0, 0, 1), t('cat-geometry', 0, 1, 2), t('cat-numbers', 1, 1, 0), t('cat-modern', 0, 0, 2)],
+    },
+  ],
+};
+
 /** Made-up numbers for the "See a sample" link of each exam. Never saved. */
-export const samples: Record<string, Result> = { [sscCgl.examId]: sscCgl, [ibpsCsa.examId]: ibpsCsa };
+export const samples: Record<string, Result> = Object.fromEntries([sscCgl, ibpsCsa, xat, cat].map((r) => [r.examId, r]));

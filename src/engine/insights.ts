@@ -1,5 +1,5 @@
-import { lossMarking, markingOf, marksOnly, minutesAllowed, overall, scoreOf, sectionLabel, sectionMarks, withPattern, type Score } from './score';
-import type { ExamConfig, MarkingScheme, Result, SectionConfig, SectionResult, Topic } from './types';
+import { countedSections, fullMarks, idlePenalty, isNormalised, lossMarking, mainSections, markingOf, marksOnly, minutesAllowed, overall, percentileFor, scoreOf, sectionLabel, sectionMarks, withPattern, type Score } from './score';
+import { OVERALL, type ExamConfig, type MarkingScheme, type Result, type SectionConfig, type SectionResult, type Topic } from './types';
 
 /* ------------------------------- Diagnosis ------------------------------- */
 
@@ -22,10 +22,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Names the main thing holding the score back: speed, accuracy or knowledge. */
 export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
   const s = overall(r, exam);
-  const allowed = r.sections.reduce((n, x) => n + minutesAllowed(x.sectionId, withPattern(exam, r.pattern)), 0);
+  const allowed = countedSections(r, exam).reduce((n, x) => n + minutesAllowed(x.sectionId, withPattern(exam, r.pattern)), 0);
   const marks = (n: number) => Math.round(n * 10) / 10;
   const spare = s.minutes === null ? 0 : Math.max(0, Math.round(allowed - s.minutes));
-  const spareText = spare >= 3 ? ` You also had about ${plural(spare, 'minute')} left.` : '';
+  const spareText = (spare >= 3 ? ` You also had about ${plural(spare, 'minute')} left.` : '') + (s.lost.idle > 0 ? ` Leaving more than ${exam.skips!.free} questions took away another ${marks(s.lost.idle)}.` : '');
 
   if (s.attempted === 0) {
     return { profile: 'basics', title: 'Nothing was attempted', detail: 'Add a test with some answers to see what to work on.' };
@@ -55,7 +55,7 @@ export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
     return {
       profile: 'basics',
       title: 'Build the basics first',
-      detail: `You attempted ${pct(s.attemptRate)} and ${pct(s.accuracy)} of that was right. More mocks won't fix this yet. Learn a few high-value topics properly, then test again.`,
+      detail: `You attempted ${pct(s.attemptRate)} and ${pct(s.accuracy)} of that was right. More mocks won't fix this yet. Learn a few high-value topics properly, then test again.${s.lost.idle > 0 ? spareText : ''}`,
     };
   }
   return {
@@ -68,7 +68,7 @@ export function diagnose(r: Result, exam: ExamConfig): Diagnosis {
 /* ----------------------------- Where marks went ----------------------------- */
 
 export interface LossStep {
-  key: 'max' | 'skipped' | 'wrong' | 'penalty' | 'score';
+  key: 'max' | 'skipped' | 'wrong' | 'penalty' | 'idle' | 'score';
   label: string;
   /** Signed change; the full value for max and score. */
   amount: number;
@@ -77,12 +77,13 @@ export interface LossStep {
 }
 
 export function markFlow(s: Score): LossStep[] {
-  const { skipped, wrong: missed, penalty } = s.lost;
+  const { skipped, wrong: missed, penalty, idle } = s.lost;
   return [
     { key: 'max', label: 'Full marks', amount: s.max, after: s.max },
     { key: 'skipped', label: 'Not attempted', amount: -skipped, after: s.max - skipped },
     { key: 'wrong', label: 'Wrong answers', amount: -missed, after: s.max - skipped - missed },
-    { key: 'penalty', label: 'Penalty', amount: -penalty, after: s.score },
+    { key: 'penalty', label: 'Penalty', amount: -penalty, after: s.score + idle },
+    ...(idle > 0 ? [{ key: 'idle' as const, label: 'Too many left', amount: -idle, after: s.score }] : []),
     { key: 'score', label: 'Your score', amount: s.score, after: s.score },
   ];
 }
@@ -143,14 +144,14 @@ function sectionArea(s: SectionResult, exam: ExamConfig): Area {
   };
 }
 
-/** Topics across one or more results, biggest loss first. */
-export function topicAreas(results: Result[], exam: ExamConfig): Area[] {
+/** Topics across one or more results, biggest loss first. Those of a section kept apart come only when asked for. */
+export function topicAreas(results: Result[], exam: ExamConfig, separate = false): Area[] {
   const map = new Map<string, Area>();
   for (const r of results) {
     const e = withPattern(exam, r.pattern);
     for (const s of r.sections) {
       const section = e.sections.find((x) => x.id === s.sectionId);
-      if (!section) continue;
+      if (!section || Boolean(section.separate) !== separate) continue;
       const known = rightsPlaced(s);
       const cost = lossMarking(s, section.marking);
       for (const t of s.topics) {
@@ -214,7 +215,7 @@ function unplaced(s: SectionResult, exam: ExamConfig): Area {
 export function areas(r: Result, exam: ExamConfig): Area[] {
   if (marksOnly(r)) return [];
   const e = withPattern(exam, r.pattern);
-  const rest = r.sections.map((s) => (s.topics.length === 0 ? sectionArea(s, e) : unplaced(s, e)));
+  const rest = countedSections(r, e).map((s) => (s.topics.length === 0 ? sectionArea(s, e) : unplaced(s, e)));
   return [...topicAreas([r], exam), ...rest].filter((a) => a.lost > 0).sort(byLoss);
 }
 
@@ -251,6 +252,22 @@ export function gainFrom(a: Area, right: number): number {
   return next * m.correct + wrongLeft * m.wrong - before;
 }
 
+/**
+ * A new score if these areas improved to `right`. Counts the penalty for
+ * leaving too many, since answering skipped questions also brings that down.
+ */
+export function improvedBy(score: Score, list: Area[], right: Record<string, number>, exam: ExamConfig): number {
+  let gain = 0;
+  let answered = 0;
+  for (const a of list) {
+    const next = right[a.id] ?? a.right;
+    gain += gainFrom(a, next);
+    const misses = a.wrong + a.skipped;
+    if (misses > 0) answered += a.skipped * Math.min(1, (next - a.right) / misses);
+  }
+  return gain + (score.lost.idle > 0 ? score.lost.idle - idlePenalty(score.skipped - answered, exam) : 0);
+}
+
 export interface GapStep {
   area: Area;
   /** Extra right answers to aim for. */
@@ -260,22 +277,27 @@ export interface GapStep {
 
 /**
  * The shortest realistic route to a target: work down the biggest losses,
- * asking for no more than half of the missed questions in each.
+ * asking for no more than half of the missed questions in each. `gainOf` gives
+ * the marks gained when these areas reach this many right answers.
  */
-export function routeToTarget(list: Area[], gap: number): { steps: GapStep[]; covered: number } {
+export function routeToTarget(
+  list: Area[],
+  gap: number,
+  gainOf: (right: Record<string, number>) => number = (right) => list.reduce((n, a) => n + gainFrom(a, right[a.id] ?? a.right), 0),
+): { steps: GapStep[]; covered: number } {
   const steps: GapStep[] = [];
+  const right: Record<string, number> = {};
   let covered = 0;
   for (const area of list) {
     if (covered >= gap) break;
     const limit = Math.ceil((area.wrong + area.skipped) / 2);
+    const before = covered;
     let extra = 0;
-    let gain = 0;
-    while (extra < limit && covered + gain < gap) {
-      extra++;
-      gain = gainFrom(area, area.right + extra);
+    while (extra < limit && covered < gap) {
+      right[area.id] = area.right + ++extra;
+      covered = gainOf(right);
     }
-    if (extra > 0) steps.push({ area, extra, gain });
-    covered += gain;
+    if (extra > 0) steps.push({ area, extra, gain: covered - before });
   }
   return { steps, covered };
 }
@@ -337,21 +359,87 @@ export function attemptOrder(s: SectionResult, config: SectionConfig): Record<'f
   return out;
 }
 
-/** One line on using a section's own time limit. Null when time or attempts aren't known. */
-export function timeAdvice(s: SectionResult, config: SectionConfig): string | null {
+/** One line on time in a section. Null when time or attempts aren't known. */
+export function timeAdvice(s: SectionResult, config: SectionConfig, exam: ExamConfig): string | null {
   const attempted = s.right + s.wrong;
   if (!s.minutes || attempted === 0) return null;
   const limit = config.durationMinutes;
   const pace = Math.round((s.minutes * 60) / attempted);
+  const good = config.goodAttempts?.[0];
+  const aim = good && Math.round((good.to / good.of) * s.total);
+  const slow = aim && attempted < aim ? `You take ${pace} seconds a question. To attempt ${aim} in ${limit} minutes, aim for ${Math.floor((limit * 60) / aim)}, or leave long sets sooner.` : null;
+
+  // No limit of its own: what matters is how the shared time was split.
+  if (exam.sharedClock?.sections.includes(config.id)) {
+    if (s.minutes > limit * 1.15) return `${s.minutes} minutes here, against about ${limit} in a balanced split of ${exam.sharedClock.minutes}. The other sections paid for it.`;
+    return slow ?? `${s.minutes} minutes, close to a balanced split of about ${limit}. Spend it on getting more of them right.`;
+  }
   const left = Math.round(limit - s.minutes);
   if (left >= 2) {
     const more = Math.min(s.total - attempted, Math.floor((left * 60) / pace));
     return `${plural(left, 'minute')} of ${limit} unused.${more > 0 ? ` At your pace of ${pace} seconds each, that is ${plural(more, 'more question')}.` : ' Use it to check your answers.'}`;
   }
-  const good = config.goodAttempts?.[0];
-  const aim = good && Math.round((good.to / good.of) * s.total);
-  if (aim && attempted < aim) return `You take ${pace} seconds a question. To attempt ${aim} in ${limit} minutes, aim for ${Math.floor((limit * 60) / aim)}, or leave long sets sooner.`;
-  return `You used the full ${limit} minutes and attempted enough. Spend the time on getting more of them right.`;
+  return slow ?? `You used the full ${limit} minutes and attempted enough. Spend the time on getting more of them right.`;
+}
+
+/* ------------------------------------- Calls ------------------------------------- */
+
+interface Percentile {
+  name: string;
+  /** Null when unknown. */
+  value: number | null;
+  /** When marks are too low to estimate: all that is known is that it is below this. */
+  under?: number;
+}
+
+export interface Call {
+  name: string;
+  url: string;
+  /** Where the student is below what is asked. */
+  short: (Percentile & { need: number })[];
+  /** Percentiles that are asked for but can't be judged. With `short` empty too, every minimum is cleared. */
+  unknown: string[];
+}
+
+/**
+ * Compares percentiles with what institutes ask for. Entered percentiles come
+ * first; for a raw score, an estimate from the marks can stand in.
+ */
+export function calls(r: Result, exam: ExamConfig, category: string): { list: Call[]; estimated: boolean } {
+  const table = exam.calls!;
+  const e = withPattern(exam, r.pattern);
+  const raw = !isNormalised(r, exam);
+  let estimated = false;
+  /** `share` of full marks, so older papers and shorter tests compare fairly. */
+  const guess = (share: number, full: number, points: (readonly [number, number])[] | undefined): Omit<Percentile, 'name'> => {
+    if (!raw || !points) return { value: null };
+    estimated = true;
+    const value = percentileFor(share * full, points);
+    return value === null ? { value, under: points[0][0] } : { value };
+  };
+  const whole = r.sections.some((s) => s.sectionId === OVERALL) || mainSections(e).every((x) => r.sections.some((s) => s.sectionId === x.id));
+  const all = overall(r, exam);
+  const mine: Percentile[] = [
+    { name: 'Total', ...(r.percentile !== null ? { value: r.percentile } : whole ? guess(all.score / all.max, fullMarks(exam), exam.percentiles?.total.map((p) => [p.percentile, p.marks])) : { value: null }) },
+    ...table.sections.map((id) => {
+      const s = r.sections.find((x) => x.sectionId === id);
+      const score = s && scoreOf(s, markingOf(id, e));
+      const config = exam.sections.find((x) => x.id === id)!;
+      return { name: config.shortName, ...(s?.percentile !== undefined ? { value: s.percentile } : score ? guess(score.score / score.max, sectionMarks(config), exam.percentiles?.sections?.[id]) : { value: null }) };
+    }),
+  ];
+  const list = table.rows.flatMap((row) => {
+    const needs = row.needs[category];
+    if (!needs) return [];
+    const out: Call = { name: row.name, url: row.url, short: [], unknown: [] };
+    needs.forEach((need, i) => {
+      const p = mine[i];
+      if (p.value !== null ? p.value < need : p.under !== undefined && need >= p.under) out.short.push({ ...p, need });
+      else if (p.value === null) out.unknown.push(p.name);
+    });
+    return [out];
+  });
+  return { list, estimated };
 }
 
 /* --------------------------------- Progress --------------------------------- */

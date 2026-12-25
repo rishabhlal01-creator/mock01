@@ -1,4 +1,5 @@
 import { attemptOrder } from '../../engine/insights';
+import { countedSections } from '../../engine/score';
 import type { ExamConfig, Result } from '../../engine/types';
 import { Block } from './Block';
 
@@ -13,7 +14,7 @@ export function Order({ result, exam }: { result: Result; exam: ExamConfig }) {
   return (
     <Block title="What to attempt first" note="Where you answered 2 or more, your own accuracy decides: 75% goes early, under 50% goes last. Elsewhere it is our estimate: quick questions first, long sets last.">
       <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
-        {result.sections.map((s) => {
+        {countedSections(result, exam).map((s) => {
           const config = exam.sections.find((x) => x.id === s.sectionId)!;
           const order = attemptOrder(s, config);
           return (

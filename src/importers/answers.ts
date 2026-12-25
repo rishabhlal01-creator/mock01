@@ -1,4 +1,4 @@
-import type { ExamConfig } from '../engine/types';
+import type { ExamConfig, SectionConfig } from '../engine/types';
 
 export type Answers = { ok: true; list: (string | null)[]; first: number } | { ok: false; error: string };
 
@@ -9,8 +9,9 @@ const asLetter = (c: string) => (/[1-5]/.test(c) ? 'ABCDE'[Number(c) - 1] : c);
  * Reads a list of answers in the forms people actually have:
  * "ABCD-A", "A B C", "1. A 2. C", "1-A", "26) b", or 1–4 instead of letters.
  * A dash, or a numbered question with nothing after it, means skipped.
+ * With `typed`, a numbered question may also have a number as its answer: "5. 42".
  */
-export function readAnswers(input: string): Answers {
+export function readAnswers(input: string, typed = false): Answers {
   const text = input
     .toUpperCase()
     .replace(/\b(NOT ATTEMPTED|UNATTEMPTED|NOT ANSWERED|SKIPPED|SKIP|BLANK|LEFT|N\/?A)\b/g, ' - ')
@@ -24,6 +25,11 @@ export function readAnswers(input: string): Answers {
   const letters = /[A-E]/.test(text);
   const numbers = text.match(/\d+/g) ?? [];
 
+  if (typed && letters && /\d\s*[.):=]/.test(text)) {
+    // The answer can't be followed by a dot or bracket: that would be the next question's number.
+    const rows = [...text.matchAll(/(?<![\d.])(\d{1,3})\s*[.):=]\s*(?:\(?([A-E])\b\)?|(-?\d+(?:\.\d+)?)(?![\d.]*\s*[.):=]|\d))?/g)];
+    return numbered(rows.map((m) => [Number(m[1]), m[2] ?? (m[3] === undefined ? null : String(Number(m[3])))]));
+  }
   if (letters && numbers.length > 0) return numbered([...text.matchAll(/(\d{1,3})[\s.):=-]*(?:\(?([A-E])\b\)?)?/g)].map((m) => [Number(m[1]), m[2] ?? null]));
   if (letters) return { ok: true, first: 1, list: (text.match(/[A-E-]/g) ?? []).map((c) => (c === '-' ? null : c)) };
 
@@ -58,11 +64,25 @@ export interface Marked {
   key: string;
 }
 
+export const hasTyped = (s: SectionConfig) => Boolean(s.groups?.some((g) => g.penalty === 0));
+
+/**
+ * The real score where typed answers carry no penalty: the key shows which
+ * questions had options. Undefined when it can't tell them apart.
+ */
+export function marksFromKey(list: Pick<Marked, 'outcome' | 'key'>[], section: SectionConfig): number | undefined {
+  const isTyped = (x: Pick<Marked, 'key'>) => !/^[A-E]$/.test(x.key);
+  if (!hasTyped(section) || !list.some(isTyped) || list.every(isTyped)) return undefined;
+  const { marks, penalty = 0 } = section.groups!.find((g) => g.penalty)!;
+  return list.reduce((n, x) => n + (x.outcome === 'right' ? marks : x.outcome === 'wrong' && !isTyped(x) ? -penalty : 0), 0);
+}
+
 /** Marks a student's answers against the key. `sectionId` is null when they cover the whole test in exam order. */
 export function markAnswers(yours: string, key: string, sectionId: string | null, exam: ExamConfig): { ok: true; list: Marked[] } | { ok: false; error: string; field: 'yours' | 'key' } {
-  const mine = readAnswers(yours);
+  const typed = exam.sections.some(hasTyped);
+  const mine = readAnswers(yours, typed);
   if (!mine.ok) return { ...mine, field: 'yours' };
-  const right = readAnswers(key);
+  const right = readAnswers(key, typed);
   if (!right.ok) return { ...right, field: 'key' };
   const sections = exam.sections.filter((s) => sectionId === null || s.id === sectionId);
   const expected = sections.reduce((n, s) => n + s.questionCount, 0);

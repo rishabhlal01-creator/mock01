@@ -1,6 +1,7 @@
 import { dateIn } from '../engine/dates';
 import { oneMarking } from '../engine/score';
 import type { ExamConfig, SectionConfig } from '../engine/types';
+import { marksFromKey, type Marked } from './answers';
 import { fail, type Imported, type ImportResult } from './types';
 
 /** Splits CSV, or cells pasted from a spreadsheet, into rows. Handles quotes, tabs and semicolons. */
@@ -33,7 +34,7 @@ export function readCells(input: string): string[][] {
   return rows.filter((r) => r.some((x) => x !== ''));
 }
 
-const plain = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
+const plain = (s: string) => s.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 
 const HEADERS: Record<string, string[]> = {
   section: ['section', 'subject', 'section name'],
@@ -83,6 +84,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
   const sections: Record<string, { right: number; wrong: number; skipped: number; marks?: number; minutes?: number; whole: boolean }> = {};
   const topics: NonNullable<Imported['topics']> = {};
   const unknown = new Set<string>();
+  const keyed: Record<string, Pick<Marked, 'outcome' | 'key'>[]> = {};
   for (const [i, r] of rows.slice(1).entries()) {
     const line = i + 2;
     const get = (k: string) => (at[k] >= 0 ? (r[at[k]] ?? '') : '');
@@ -101,6 +103,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
     }
     const section = findSection(get('section'), exam);
     if (!section) return fail(`Row ${line}: "${get('section').slice(0, 40) || 'blank'}" isn't a section of ${exam.name}`);
+    if (byQuestion) (keyed[section.id] ??= []).push({ key: get('key').toUpperCase(), outcome: c.right ? 'right' : c.wrong ? 'wrong' : 'skipped' });
     const topicName = get('topic');
     const isWhole = !byQuestion && (topicName === '' || plain(topicName) === plain(WHOLE));
     const s = (sections[section.id] ??= { right: 0, wrong: 0, skipped: 0, whole: false });
@@ -129,6 +132,7 @@ export function readSheet(input: string, exam: ExamConfig): ImportResult {
   for (const [id, s] of Object.entries(sections)) {
     const config = exam.sections.find((x) => x.id === id)!;
     const total = s.right + s.wrong + s.skipped;
+    s.marks ??= keyed[id] && marksFromKey(keyed[id], config);
     if (total !== config.questionCount) notes.push(`${config.name} adds up to ${total} questions, not ${config.questionCount}`);
     out[id] = { total, right: s.right, wrong: s.wrong, ...(s.marks !== undefined ? { marks: s.marks } : {}), ...(s.minutes ? { minutes: s.minutes } : {}) };
   }

@@ -4,13 +4,14 @@ import { CalendarDays, ChartNoAxesColumn, ListTree, Pencil, Plus, Trash2 } from 
 import { findExam } from '../config/exams';
 import { samples } from '../config/sample';
 import { areas, diagnose, topicAreas, trend, type Area } from '../engine/insights';
-import { fullMarks, isNormalised, marksOnly, overall, rightRange, scoreDoubt, sectionLabel, withPattern } from '../engine/score';
+import { countedSections, fullMarks, isNormalised, marksOnly, overall, rightRange, scoreDoubt, sectionLabel, withPattern } from '../engine/score';
 import { OVERALL, type ExamConfig, type Result } from '../engine/types';
 import { useCountUp } from '../hooks/useCountUp';
 import { chooseExam, useExam } from '../hooks/useExam';
 import { useResults } from '../hooks/useResults';
 import { formatDay, formatMarks, formatMinutes, formatPercent, formatScore } from '../lib/format';
 import { deleteResult } from '../storage/db';
+import { Calls } from '../components/report/Calls';
 import { SectionMinimums } from '../components/report/Cutoffs';
 import { Order } from '../components/report/Order';
 import { MarkFlow } from '../components/report/MarkFlow';
@@ -108,7 +109,7 @@ function Report({
   const doubt = scoreDoubt(result, exam);
   const bare = marksOnly(result);
   const verdict = bare
-    ? { title: 'Your marks, and nothing else', detail: `A scorecard shows your score and how safe each section is. It can't show accuracy, attempts, guessing, or which topics cost you marks.${isNormalised(result) ? ' Its marks are normalised, so they can differ from what you worked out yourself.' : ''}` }
+    ? { title: 'Your marks, and nothing else', detail: `A scorecard shows your score and how safe each section is. It can't show accuracy, attempts, guessing, or which topics cost you marks.${isNormalised(result, exam) ? ' Its marks are normalised, so they can differ from what you worked out yourself.' : ''}${exam.skips ? ` If you left more than ${exam.skips.free} questions, your real total is a little lower.` : ''}` }
     : diagnose(result, exam);
   const guessed = result.sections.filter((s) => s.basis === 'attempts');
   const list = areas(result, exam);
@@ -119,7 +120,7 @@ function Report({
   const points = sample ? [] : trend(all, base);
   const examMax = fullMarks(base);
   const onlyTotals = result.sections.some((s) => s.sectionId === OVERALL);
-  const missing = bare ? [] : result.sections.filter((s) => s.topics.length === 0);
+  const missing = bare ? [] : countedSections(result, exam).filter((s) => s.topics.length === 0);
   const final = doubt ? Math.round(score.score) : score.score;
   const shown = useCountUp(final);
 
@@ -187,7 +188,7 @@ function Report({
           <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
             <p className="min-w-0 flex-1 basis-60 text-sm text-text-muted">
               <span className="block text-base font-medium text-text">This score is an estimate</span>
-              From 2025 paper analysis, not official: some questions carry 2 marks and some 1. So with these right and wrong answers it could be anywhere from {formatScore(doubt.low)} to {formatScore(doubt.high)}. Add the marks from your result page to make it exact.
+              {exam.doubt?.source}: {exam.doubt?.what}. So with these right and wrong answers it could be anywhere from {formatScore(doubt.low)} to {formatScore(doubt.high)}. Add the marks from your result page to make it exact.
             </p>
             <Link to={`/edit/${result.id}`} className={buttonClass('secondary')}>
               Add marks
@@ -244,7 +245,7 @@ function Report({
               <p className="text-sm text-text-muted">
                 {onlyTotals
                   ? 'Total marks can show how you took the test, but not which subjects or topics are weak. Add your section and topic numbers for that.'
-                  : `Add topics for ${missing.length === result.sections.length ? 'your sections' : 'the remaining sections'} to see your weak ones and how to prepare them.`}
+                  : `Add topics for ${missing.length === countedSections(result, exam).length ? 'your sections' : 'the remaining sections'} to see your weak ones and how to prepare them.`}
               </p>
             </div>
             <Link to={`/edit/${result.id}`} className={buttonClass('primary')}>
@@ -269,14 +270,15 @@ function Report({
         )}
 
         {!bare && <MarkFlow score={score} exam={exam} />}
-        <Gap score={score} exam={base} list={list} target={target} normalised={isNormalised(result)} onTarget={onTarget} />
+        <Gap score={score} exam={base} list={list} target={target} normalised={isNormalised(result, exam)} onTarget={onTarget} />
+        {base.calls && <Calls result={result} exam={base} />}
         {base.sectionCutoffs && !onlyTotals && <SectionMinimums result={result} exam={base} minimums={minimums} onChange={onMinimum} />}
         {!onlyTotals && <Sections result={result} exam={exam} />}
         {exam.guided && !onlyTotals && !bare && <Order result={result} exam={exam} />}
         <Pace result={result} exam={exam} />
         <TopicLosses list={topics} exam={exam} />
         <TopicMap list={topics} />
-        <WhatIf score={score} list={list} />
+        <WhatIf score={score} list={list} exam={exam} />
         {!bare && <Guesses result={result} exam={exam} />}
         {points.length > 1 && (
           <Block title="Your progress" note="Every result you've added, as a share of full marks, so tests of different lengths compare fairly.">

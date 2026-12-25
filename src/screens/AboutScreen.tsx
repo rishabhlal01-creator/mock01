@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { Navigate } from 'react-router';
-import { fullMarks, minutesAllowed, sectionMarks } from '../engine/score';
-import { OVERALL } from '../engine/types';
+import { fullMarks, mainSections, minutesAllowed, sectionMarks } from '../engine/score';
+import { OVERALL, type SectionConfig } from '../engine/types';
 import { useExam } from '../hooks/useExam';
 import { formatDay, formatScore } from '../lib/format';
 import { Block } from '../components/report/Block';
@@ -21,11 +21,22 @@ export function AboutScreen() {
   );
   const head = 'py-2 pl-1.5 text-right font-medium sm:pl-3';
   const cell = 'py-3 pl-1.5 text-right sm:pl-3';
+  const row = (s: SectionConfig) => (
+    <tr key={s.id}>
+      <th scope="row" className="py-3 font-normal wrap-anywhere hyphens-auto">
+        {s.name}
+        {s.separate && <span className="block text-xs text-text-subtle">Not in the total</span>}
+      </th>
+      <td className={cell}>{s.questionCount}</td>
+      <td className={cell}>{formatScore(sectionMarks(s))}</td>
+      <td className={cell}>{s.durationMinutes}</td>
+    </tr>
+  );
   return (
     <AppShell examSwitch>
       <PageHeader kicker="About" title={exam.name} description={`Every link was last checked on ${formatDay(about.checked)}.`} />
       <div className="flex flex-col gap-6">
-        <Block title="Official facts" note={exam.pattern && `From IBPS. Pattern of ${exam.pattern.id}. Took an older paper? Choose its year when you add the result.`}>
+        <Block title="The paper" note={`${about.paper}${exam.older ? ' Took an older paper? Choose its year when you add the result.' : ''}`}>
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-text-muted">
               <tr>
@@ -36,25 +47,22 @@ export function AboutScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border border-y border-border">
-              {exam.sections.map((s) => (
-                <tr key={s.id}>
-                  <th scope="row" className="py-3 font-normal">{s.name}</th>
-                  <td className={cell}>{s.questionCount}</td>
-                  <td className={cell}>{formatScore(sectionMarks(s))}</td>
-                  <td className={cell}>{s.durationMinutes}</td>
-                </tr>
-              ))}
+              {mainSections(exam).map(row)}
             </tbody>
             <tfoot>
               <tr className="font-medium">
                 <th scope="row" className="py-3 font-medium">Total</th>
-                <td className={cell}>{exam.sections.reduce((n, s) => n + s.questionCount, 0)}</td>
+                <td className={cell}>{mainSections(exam).reduce((n, s) => n + s.questionCount, 0)}</td>
                 <td className={cell}>{formatScore(fullMarks(exam))}</td>
                 <td className={cell}>{minutesAllowed(OVERALL, exam)}</td>
               </tr>
+              {exam.sections.filter((s) => s.separate).map(row)}
             </tfoot>
           </table>
-          <dl className="divide-y divide-border border-t border-border">
+        </Block>
+
+        <Block title="Official facts">
+          <dl className="divide-y divide-border">
             {about.facts.map((f) => (
               <div key={f.label} className="grid gap-x-6 gap-y-1 py-3 text-sm sm:grid-cols-[calc(var(--spacing)*44)_minmax(0,1fr)]">
                 <dt className="font-medium">{f.label}</dt>
@@ -81,7 +89,7 @@ export function AboutScreen() {
           </dl>
         </Block>
 
-        <Block title="Questions by topic" note="An estimate: the range seen in the 2023 to 2025 papers, out of 40 questions in each section.">
+        <Block title="Questions by topic" note={`An estimate: the range seen in ${about.topics}.`}>
           <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
             {exam.sections.map((s) => (
               <section key={s.id}>

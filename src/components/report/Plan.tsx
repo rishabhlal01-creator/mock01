@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { breakEven, gainFrom, guessNet, routeToTarget, type Area } from '../../engine/insights';
+import { breakEven, guessNet, improvedBy, routeToTarget, type Area } from '../../engine/insights';
 import { fullMarks, markingOf, oneMarking, type Score } from '../../engine/score';
 import { OVERALL, type ExamConfig, type Result } from '../../engine/types';
 import { cn } from '../../lib/cn';
@@ -9,6 +9,7 @@ import { NumberField } from '../form/Fields';
 import { Meter } from '../ui/Bars';
 import { Button } from '../ui/Button';
 import { Block } from './Block';
+import { PercentileFinder } from './Calls';
 import { CutoffFinder } from './Cutoffs';
 
 /** How far the score is from the student's own target, and the shortest way there. */
@@ -35,13 +36,17 @@ export function Gap({
   // Shorter tests are compared at the same percentage.
   const goal = target === null ? null : (target / examMax) * score.max;
   const gap = goal === null ? 0 : goal - score.score;
-  const route = routeToTarget(list, gap);
+  const route = routeToTarget(list, gap, (right) => improvedBy(score, list, right, exam));
+  const use = (n: number) => {
+    setText(String(n));
+    onTarget(n);
+  };
   return (
     <Block title="Gap to your target" note={`Set the score you want. ${exam.targetNote}`}>
       <NumberField
         label={`Target score out of ${examMax}`}
         value={text}
-        placeholder="Such as 150"
+        placeholder={`Such as ${exam.percentiles ? exam.percentiles.total.find((p) => p.percentile === 95)!.marks : 150}`}
         className="max-w-60"
         error={valid ? undefined : `Between 1 and ${examMax}`}
         onChange={(v) => {
@@ -56,12 +61,10 @@ export function Gap({
           examMax={examMax}
           share={score.score / score.max}
           normalised={normalised}
-          onUse={(n) => {
-            setText(String(n));
-            onTarget(n);
-          }}
+          onUse={use}
         />
       )}
+      {exam.percentiles && <PercentileFinder exam={exam} score={score} raw={!normalised} onUse={use} />}
       {goal !== null && (
         <>
           <div className="flex flex-col gap-2">
@@ -110,11 +113,11 @@ export function Gap({
 const SLIDERS = 6;
 
 /** Sliders that answer "what if I got better at this?" with a new score. */
-export function WhatIf({ score, list }: { score: Score; list: Area[] }) {
+export function WhatIf({ score, list, exam }: { score: Score; list: Area[]; exam: ExamConfig }) {
   const [right, setRight] = useState<Record<string, number>>({});
   const items = list.filter((a) => a.rightsKnown).slice(0, SLIDERS);
   if (items.length === 0) return null;
-  const gain = items.reduce((n, a) => n + gainFrom(a, right[a.id] ?? a.right), 0);
+  const gain = improvedBy(score, items, right, exam);
   return (
     <Block title="What if you improved?" note="Move a slider to see your new score. These are the places where you lost the most.">
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-md bg-surface-subtle p-5" aria-live="polite">
@@ -163,15 +166,15 @@ export function WhatIf({ score, list }: { score: Score; list: Area[] }) {
 
 /** Did guessing help? Only answerable when the student remembers their guesses. */
 export function Guesses({ result, exam }: { result: Result; exam: ExamConfig }) {
-  const one = oneMarking(exam);
+  const one = exam.guess?.marking ?? oneMarking(exam);
   // Guesses aren't tied to a section, so they are valued as average questions.
   const marking = one ?? markingOf(OVERALL, exam);
   const need = breakEven(marking);
-  const rule = `${one ? `At ${formatChange(one.correct)} and ${formatScore(one.wrong)}` : `With ${formatPercent(-marking.wrong / marking.correct)} of a question's marks lost for a wrong answer`}, a guess pays off if you're right more than 1 time in ${Math.round(1 / need)}.`;
+  const rule = `${one ? `At ${formatChange(one.correct)} and ${formatScore(one.wrong)}` : `With ${formatPercent(-marking.wrong / marking.correct)} of a question's marks lost for a wrong answer`}, a guess pays off if you're right more than 1 time in ${Math.round(1 / need)}.${exam.guess ? ` ${exam.guess.note}` : ''}`;
   const g = result.guesses;
   if (!g) {
     return (
-      <Block title="Was guessing worth it?" note={`${rule} So if you can rule out even one option, a guess is usually worth it.`}>
+      <Block title="Was guessing worth it?" note={exam.guess ? rule : `${rule} So if you can rule out even one option, a guess is usually worth it.`}>
         <p className="text-sm text-text-muted">To check your own guesses, edit this result and add how many you guessed and how many were right.</p>
       </Block>
     );
@@ -181,7 +184,7 @@ export function Guesses({ result, exam }: { result: Result; exam: ExamConfig }) 
     <Block title="Was guessing worth it?" note={rule}>
       <p className="text-lg">
         {net > 0 ? 'Yes. ' : net < 0 ? 'Not this time. ' : 'It made no difference. '}
-        {g.total} guesses, {g.right} right ({formatPercent(g.right / g.total)}): {!one && 'about '}
+        {g.total} guesses, {g.right} right ({formatPercent(g.right / g.total)}): {(!one || exam.guess) && 'about '}
         <span className={cn('font-semibold', net > 0 ? 'text-success' : net < 0 && 'text-danger')}>{formatChange(Math.round(net * 10) / 10)} marks</span>
       </p>
     </Block>

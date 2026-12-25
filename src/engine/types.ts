@@ -32,8 +32,10 @@ export interface SectionConfig {
   durationMinutes: number;
   /** Marks per question. An average when `groups` says questions carry different marks. */
   marking: MarkingScheme;
-  /** Set when questions carry different marks: how many carry how much. */
+  /** Set when questions differ in marks or penalty: how many carry how much. */
   groups?: MarkGroup[];
+  /** Set for a section kept out of the score, the percentile and the study plan. Says why, in full sentences. */
+  separate?: string;
   /** What test-prep sites called good attempts in recent papers, and out of how many questions. */
   goodAttempts?: { year: string; from: number; to: number; of: number }[];
   /** How to practise this section's topics once the basics are clear. */
@@ -45,11 +47,15 @@ export interface MarkingScheme {
   correct: number;
   /** Negative, e.g. -0.5. */
   wrong: number;
+  /** Set when all questions carry the same marks and only the penalty differs, so `wrong` is an average. */
+  penaltyVaries?: true;
 }
 
 export interface MarkGroup {
   count: number;
   marks: number;
+  /** Taken off for a wrong answer, as a positive number. Missing: the section's usual share of the marks. */
+  penalty?: number;
 }
 
 /** An earlier version of the paper, as changes to today's sections. */
@@ -57,6 +63,26 @@ export interface OlderPattern {
   id: string;
   name: string;
   changes: Record<string, Pick<SectionConfig, 'questionCount' | 'durationMinutes' | 'marking' | 'groups'>>;
+  /** Unattempted questions that were free that year; see `ExamConfig.skips`. */
+  freeSkips?: number;
+}
+
+/** Percentiles institutes ask for, by category. Each list is the total, then the sections in `sections`. */
+export interface CallTable {
+  title: string;
+  note: string;
+  /** Section ids, in the order of the numbers. */
+  sections: string[];
+  categories: string[];
+  rows: { name: string; url: string; needs: Record<string, number[]> }[];
+}
+
+/** Marks that went with a percentile in one year, from coaching sites. Pairs of [percentile, marks], lowest first. */
+export interface PercentileTable {
+  year: string;
+  /** Total marks, with the lowest and highest figure the sites gave. */
+  total: { percentile: number; marks: number; low: number; high: number }[];
+  sections?: Record<string, [percentile: number, marks: number][]>;
 }
 
 /** Lowest score selected, by state and category. */
@@ -80,6 +106,22 @@ export interface ExamConfig {
   pattern?: { id: string; name: string };
   /** Past papers and old mocks follow these. */
   older?: OlderPattern[];
+  /** A small penalty for each unattempted question after the free ones, counted across these sections together. */
+  skips?: { free: number; marks: number; sections: string[] };
+  /** Sections that share one clock. Their `durationMinutes` are then only a balanced split. */
+  sharedClock?: { sections: string[]; minutes: number };
+  /** How the penalty works, in a few words, where questions differ. */
+  penaltyNote?: string;
+  /** Why right and wrong may not give an exact score, and how sure that is. */
+  doubt?: { source: string; what: string };
+  /** For the switch between exams, where space is tight. */
+  shortName?: string;
+  /** True when official scorecards show normalised or scaled marks. */
+  scaled?: boolean;
+  /** For guesses: what a question with a penalty is worth, and a line of advice. */
+  guess?: { marking: MarkingScheme; note: string };
+  calls?: CallTable;
+  percentiles?: PercentileTable;
   /** Share of questions a strong student attempts (0–1). Hard papers expect fewer. */
   fullAttempt: number;
   /** True when each section has its own cut-off, so a high total can't make up for one weak section. */
@@ -98,6 +140,10 @@ export interface ExamConfig {
 
 /** Everything the app claims about an exam: official facts apart from estimates, each with its source. */
 export interface About {
+  /** Where the table of sections comes from, and whether that is official. */
+  paper: string;
+  /** What the topic ranges are out of. */
+  topics: string;
   /** Day every link below was last checked. */
   checked: string;
   sources: Record<string, { name: string; url: string }>;
@@ -125,6 +171,8 @@ export interface SectionResult {
    * "attempts": a best guess from marks and attempts. "marks": not known, only the score is.
    */
   basis?: 'attempts' | 'marks';
+  /** As shown on a scorecard. */
+  percentile?: number;
   /** The score itself, when right and wrong alone can't tell (questions with different marks). */
   marks?: number;
   /** Minutes used; null when the student doesn't know. */

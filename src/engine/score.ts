@@ -8,8 +8,8 @@ export interface Score {
   attempted: number;
   score: number;
   max: number;
-  /** Marks lost, by reason. Together with the score they add up to `max`. */
-  lost: { skipped: number; wrong: number; penalty: number };
+  /** Marks lost, by reason. Together with the score they add up to `max`. `idle` is the penalty for leaving too many. */
+  lost: { skipped: number; wrong: number; penalty: number; idle: number };
   /** Right ÷ attempted (0–1); 0 when nothing was attempted. */
   accuracy: number;
   /** Attempted ÷ total (0–1). */
@@ -30,7 +30,11 @@ export function lossMarking(c: Counts, m: MarkingScheme): MarkingScheme {
   const skipped = c.total - c.right - c.wrong;
   const usual = skipped * m.correct + c.wrong * (m.correct - m.wrong);
   if (usual === 0) return m;
-  const scale = (cents(c.total * m.correct) - c.marks) / usual;
+  const lost = cents(c.total * m.correct) - c.marks;
+  // Only the penalty is uncertain: skipped and missed marks are exact, and it is what remains.
+  const penalty = lost - (skipped + c.wrong) * m.correct;
+  if (m.penaltyVaries && c.wrong > 0 && penalty > -1e-9) return { ...m, wrong: -penalty / c.wrong };
+  const scale = lost / usual;
   return { correct: m.correct * scale, wrong: m.wrong * scale };
 }
 
@@ -46,7 +50,7 @@ export function scoreOf(c: Counts, m: MarkingScheme): Score {
     attempted,
     score: c.marks ?? c.right * m.correct + c.wrong * m.wrong,
     max: cents(c.total * m.correct),
-    lost: { skipped: skipped * cost.correct, wrong: c.wrong * cost.correct, penalty: -c.wrong * cost.wrong },
+    lost: { skipped: skipped * cost.correct, wrong: c.wrong * cost.correct, penalty: -c.wrong * cost.wrong, idle: 0 },
     accuracy: attempted ? c.right / attempted : 0,
     attemptRate: c.total ? attempted / c.total : 0,
     minutes: c.minutes,
@@ -59,13 +63,33 @@ export function scoreOf(c: Counts, m: MarkingScheme): Score {
 export function withPattern(exam: ExamConfig, pattern: string | undefined): ExamConfig {
   const older = exam.older?.find((p) => p.id === pattern);
   if (!older) return exam;
-  return { ...exam, sections: exam.sections.map((s) => ({ ...s, ...older.changes[s.id] })) };
+  return {
+    ...exam,
+    sections: exam.sections.map((s) => ({ ...s, ...older.changes[s.id] })),
+    ...(exam.skips && older.freeSkips !== undefined && { skips: { ...exam.skips, free: older.freeSkips } }),
+  };
 }
+
+/** The sections that make up the score. */
+export const mainSections = (exam: ExamConfig) => exam.sections.filter((s) => !s.separate);
+
+/** A result's sections that count towards its score: all of them when it has nothing else. */
+export function countedSections(r: Pick<Result, 'sections'>, exam: ExamConfig): SectionResult[] {
+  const main = r.sections.filter((s) => !exam.sections.find((x) => x.id === s.sectionId)?.separate);
+  return main.length > 0 ? main : r.sections;
+}
+
+/** Marks taken off for leaving more than the free number of questions. Only a whole test can be judged. */
+export function idlePenalty(skipped: number, exam: ExamConfig): number {
+  return exam.skips ? Math.max(0, skipped - exam.skips.free) * exam.skips.marks : 0;
+}
+const isWhole = (sections: SectionResult[], exam: ExamConfig) => sections.some((s) => s.sectionId === OVERALL) || Boolean(exam.skips?.sections.every((id) => sections.some((s) => s.sectionId === id)));
 
 /** The marking when every question in the exam is worth the same, else null. Only then do right and wrong give an exact score. */
 export function oneMarking(exam: ExamConfig): MarkingScheme | null {
-  const first = exam.sections[0].marking;
-  const same = exam.sections.every((s) => !s.groups && s.marking.correct === first.correct && s.marking.wrong === first.wrong);
+  const main = mainSections(exam);
+  const first = main[0].marking;
+  const same = main.every((s) => !s.groups && s.marking.correct === first.correct && s.marking.wrong === first.wrong);
   return same ? first : null;
 }
 
@@ -73,43 +97,51 @@ export function oneMarking(exam: ExamConfig): MarkingScheme | null {
 export function markingOf(sectionId: string, exam: ExamConfig): MarkingScheme {
   const section = exam.sections.find((s) => s.id === sectionId);
   if (section) return section.marking;
-  const questions = exam.sections.reduce((n, s) => n + s.questionCount, 0);
-  const mean = (k: keyof MarkingScheme) => exam.sections.reduce((n, s) => n + s.questionCount * s.marking[k], 0) / questions;
-  return oneMarking(exam) ?? { correct: mean('correct'), wrong: mean('wrong') };
+  const main = mainSections(exam);
+  const questions = main.reduce((n, s) => n + s.questionCount, 0);
+  const mean = (k: 'correct' | 'wrong') => main.reduce((n, s) => n + s.questionCount * s.marking[k], 0) / questions;
+  return oneMarking(exam) ?? { correct: mean('correct'), wrong: mean('wrong'), ...(main.every((s) => s.marking.penaltyVaries) && { penaltyVaries: true }) };
 }
 
-/** Which marks the questions carry, most valuable first. */
-function groupsOf(sectionId: string, exam: ExamConfig): MarkGroup[] {
-  const map = new Map<number, number>();
-  for (const s of exam.sections.filter((x) => sectionId === OVERALL || x.id === sectionId)) {
-    for (const g of s.groups ?? [{ count: s.questionCount, marks: s.marking.correct }]) map.set(g.marks, (map.get(g.marks) ?? 0) + g.count);
+type Group = Required<MarkGroup>;
+
+/** Which marks and penalties the questions carry. */
+function groupsOf(sectionId: string, exam: ExamConfig): Group[] {
+  const map = new Map<string, Group>();
+  for (const s of sectionId === OVERALL ? mainSections(exam) : exam.sections.filter((x) => x.id === sectionId)) {
+    const share = -s.marking.wrong / s.marking.correct;
+    for (const g of s.groups ?? [{ count: s.questionCount, marks: s.marking.correct }]) {
+      const penalty = g.penalty ?? g.marks * share;
+      const key = `${g.marks}/${penalty}`;
+      map.set(key, { marks: g.marks, penalty, count: (map.get(key)?.count ?? 0) + g.count });
+    }
   }
-  return [...map].map(([marks, count]) => ({ marks, count })).sort((a, b) => b.marks - a.marks);
+  return [...map.values()];
 }
 
 /**
  * The lowest and highest score these answers could have, depending on which
- * questions they were. Both are the same when every question carries equal marks.
+ * questions they were. Both are the same when every question works alike.
  */
 export function marksRange(sectionId: string, c: Pick<SectionResult, 'total' | 'right' | 'wrong'>, exam: ExamConfig): { low: number; high: number } {
-  const m = markingOf(sectionId, exam);
-  const share = -m.wrong / m.correct;
   const groups = groupsOf(sectionId, exam);
   // A shorter or longer test: assume nothing about how many questions carry what.
   const known = groups.reduce((n, g) => n + g.count, 0) === c.total;
-  const spread = (rightFirst: MarkGroup[]) => {
-    const room = new Map(rightFirst.map((g) => [g, known ? g.count : c.total]));
-    const place = (n: number, order: MarkGroup[]) =>
+  const spread = (rightOrder: Group[], wrongOrder: Group[]) => {
+    const room = new Map(groups.map((g) => [g, known ? g.count : c.total]));
+    const place = (n: number, order: Group[], worth: (g: Group) => number) =>
       order.reduce((sum, g) => {
         const here = Math.min(n, room.get(g)!);
         n -= here;
         room.set(g, room.get(g)! - here);
-        return sum + here * g.marks;
+        return sum + here * worth(g);
       }, 0);
-    const gained = place(c.right, rightFirst);
-    return gained - share * place(c.wrong, [...rightFirst].reverse());
+    return place(c.right, rightOrder, (g) => g.marks) - place(c.wrong, wrongOrder, (g) => g.penalty);
   };
-  return { low: spread([...groups].reverse()), high: spread(groups) };
+  // Best case: right answers on the biggest questions, wrong ones where they cost least. Worst case: the reverse.
+  const best = [...groups].sort((a, b) => b.marks - a.marks || b.penalty - a.penalty);
+  const cheap = [...groups].sort((a, b) => a.penalty - b.penalty);
+  return { low: spread([...best].reverse(), [...cheap].reverse()), high: spread(best, cheap) };
 }
 
 /** How many answers can be right, given marks and attempts. `best` is the likeliest; null when no number fits. */
@@ -129,12 +161,12 @@ export function rightRange(sectionId: string, marks: number, attempted: number, 
 export const marksOnly = (r: Pick<Result, 'sections'>) => r.sections.some((s) => s.basis === 'marks');
 
 /** IBPS and others publish normalised scores; a mock's marks are raw. */
-export const isNormalised = (r: Pick<Result, 'sections' | 'kind'>) => r.kind === 'real' && marksOnly(r);
+export const isNormalised = (r: Pick<Result, 'sections' | 'kind'>, exam: ExamConfig) => Boolean(exam.scaled) && r.kind === 'real' && marksOnly(r);
 
 /** Null when the score is exact. Otherwise how low and high it could really be. */
 export function scoreDoubt(r: Pick<Result, 'sections' | 'pattern'>, exam: ExamConfig): { low: number; high: number } | null {
   const e = withPattern(exam, r.pattern);
-  const ranges = r.sections.map((s) => (s.marks === undefined ? marksRange(s.sectionId, s, e) : { low: s.marks, high: s.marks }));
+  const ranges = countedSections(r, e).map((s) => (s.marks === undefined ? marksRange(s.sectionId, s, e) : { low: s.marks, high: s.marks }));
   const low = ranges.reduce((n, x) => n + x.low, 0);
   const high = ranges.reduce((n, x) => n + x.high, 0);
   return high - low > 0.01 ? { low, high } : null;
@@ -145,25 +177,38 @@ export function scoreDoubt(r: Pick<Result, 'sections' | 'pattern'>, exam: ExamCo
 /** The whole test. Time is known only when every section has it. */
 export function overall(r: Pick<Result, 'sections' | 'pattern'>, exam: ExamConfig): Score {
   const e = withPattern(exam, r.pattern);
-  const parts = r.sections.map((s) => scoreOf(s, markingOf(s.sectionId, e)));
+  const sections = countedSections(r, e);
+  const parts = sections.map((s) => scoreOf(s, markingOf(s.sectionId, e)));
   const sum = (f: (s: Score) => number) => parts.reduce((n, s) => n + f(s), 0);
   const total = sum((s) => s.total);
   const right = sum((s) => s.right);
+  const skipped = sum((s) => s.skipped);
   const attempted = sum((s) => s.attempted);
   const timed = parts.length > 0 && parts.every((s) => s.minutes !== null);
+  // A score typed in for the whole test already has the penalty in it.
+  const idle = isWhole(sections, e) && sections.every((s) => s.marks === undefined) ? idlePenalty(skipped, e) : 0;
   return {
     total,
     right,
     wrong: sum((s) => s.wrong),
-    skipped: sum((s) => s.skipped),
+    skipped,
     attempted,
-    score: sum((s) => s.score),
+    score: idle > 0 ? cents(sum((s) => s.score) - idle) : sum((s) => s.score),
     max: sum((s) => s.max),
-    lost: { skipped: sum((s) => s.lost.skipped), wrong: sum((s) => s.lost.wrong), penalty: sum((s) => s.lost.penalty) },
+    lost: { skipped: sum((s) => s.lost.skipped), wrong: sum((s) => s.lost.wrong), penalty: sum((s) => s.lost.penalty), idle },
     accuracy: attempted ? right / attempted : 0,
     attemptRate: total ? attempted / total : 0,
     minutes: timed ? sum((s) => s.minutes ?? 0) : null,
   };
+}
+
+/** The percentile that went with these marks, by straight lines between known points. Null below the lowest. */
+export function percentileFor(marks: number, points: readonly (readonly [percentile: number, marks: number])[]): number | null {
+  if (points.length === 0 || marks < points[0][1]) return null;
+  const next = points.findIndex(([, m]) => m > marks);
+  if (next < 0) return points.at(-1)![0];
+  const [[p0, m0], [p1, m1]] = [points[next - 1], points[next]];
+  return Math.round((p0 + ((p1 - p0) * (marks - m0)) / (m1 - m0)) * 10) / 10;
 }
 
 /**
@@ -178,7 +223,7 @@ export function fromMarks(marks: number, attempted: number, m: MarkingScheme): {
 }
 
 export function minutesAllowed(sectionId: string, exam: ExamConfig): number {
-  if (sectionId === OVERALL) return exam.sections.reduce((n, s) => n + s.durationMinutes, 0);
+  if (sectionId === OVERALL) return mainSections(exam).reduce((n, s) => n + s.durationMinutes, 0);
   return exam.sections.find((s) => s.id === sectionId)?.durationMinutes ?? 0;
 }
 
@@ -187,7 +232,7 @@ export function sectionMarks(s: Pick<ExamConfig['sections'][number], 'questionCo
 }
 
 export function fullMarks(exam: ExamConfig): number {
-  return exam.sections.reduce((n, s) => n + sectionMarks(s), 0);
+  return mainSections(exam).reduce((n, s) => n + sectionMarks(s), 0);
 }
 
 export function sectionLabel(sectionId: string, exam: ExamConfig): { name: string; shortName: string } {

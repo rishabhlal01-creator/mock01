@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { ExamConfig } from '../../engine/types';
-import { markAnswers, readAnswers, type Marked } from '../../importers/answers';
+import { markAnswers, readAnswers, type Marked, hasTyped, marksFromKey } from '../../importers/answers';
 import { readSheet, template, toCsv } from '../../importers/sheet';
 import { pageText } from '../../importers/layout';
 import { readResultText } from '../../importers/text';
@@ -190,7 +190,7 @@ export function AnswersImport({ exam, onClose, onDone }: Props) {
   const sectionId = part === 'all' ? null : part;
   const count = (s: string) => {
     if (!s.trim()) return undefined;
-    const r = readAnswers(s);
+    const r = readAnswers(s, exam.sections.some(hasTyped));
     return r.ok ? `${r.list.length} answers read` : undefined;
   };
 
@@ -208,6 +208,9 @@ export function AnswersImport({ exam, onClose, onDone }: Props) {
         const t = (data.topics![topic] ??= { right: 0, wrong: 0, skipped: 0 });
         t[m.outcome]++;
       }
+    }
+    for (const [id, part] of Object.entries(data.sections)) {
+      part.marks = marksFromKey(marked.filter((m) => m.sectionId === id), exam.sections.find((x) => x.id === id)!);
     }
     onDone(data, 'answers');
   };
@@ -246,7 +249,9 @@ export function AnswersImport({ exam, onClose, onDone }: Props) {
       {!marked ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-muted">
-            Paste your answers and the answer key. Letters or numbers both work, with or without question numbers: "1. A 2. C" or "AC-B…". Use - for a question you skipped.
+            {exam.sections.some(hasTyped)
+              ? 'Paste your answers and the answer key, with question numbers, letters for options and numbers for typed answers: "1. A 2. C 3. 42". Both should cover every question. Leave out ones you skipped. If the key shows which were typed, your exact marks are worked out too.'
+              : 'Paste your answers and the answer key. Letters or numbers both work, with or without question numbers: "1. A 2. C" or "AC-B…". Use - for a question you skipped.'}
           </p>
           <SelectField label="Which questions?" value={part} onChange={setPart}>
             <option value="all">

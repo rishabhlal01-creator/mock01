@@ -7,7 +7,7 @@ export function ExamSwitch() {
   const exam = useExam();
   return (
     <div className="flex">
-      <Segmented label="Exam" value={exam.id} onChange={chooseExam} options={exams.map((e) => ({ value: e.id, label: e.name }))} />
+      <Segmented label="Exam" value={exam.id} onChange={chooseExam} options={exams.map((e) => ({ value: e.id, label: e.shortName ?? e.name }))} />
     </div>
   );
 }

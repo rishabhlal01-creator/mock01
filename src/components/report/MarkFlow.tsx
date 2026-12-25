@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn';
 import { formatChange, formatPercent, formatScore } from '../../lib/format';
 import { Block } from './Block';
 
-const FILL = { max: 'bg-surface-sunken', skipped: 'bg-border-strong', wrong: 'bg-danger', penalty: 'bg-danger', score: 'bg-accent-solid' };
+const FILL = { max: 'bg-surface-sunken', skipped: 'bg-border-strong', wrong: 'bg-danger', penalty: 'bg-danger', idle: 'bg-border-strong', score: 'bg-accent-solid' };
 
 /** A waterfall from full marks down to the score. Each bar starts where the last one ended. */
 export function MarkFlow({ score, exam }: { score: Score; exam: ExamConfig }) {
@@ -17,7 +17,8 @@ export function MarkFlow({ score, exam }: { score: Score; exam: ExamConfig }) {
   const note: Record<string, string> = {
     skipped: `${score.skipped} questions`,
     wrong: `${score.wrong} questions`,
-    penalty: one ? `${formatScore(-one.wrong)} for each wrong answer` : `${formatPercent(-usual.wrong / usual.correct)} of each question's marks`,
+    penalty: one ? `${formatScore(-one.wrong)} for each wrong answer` : (exam.penaltyNote ?? `${formatPercent(-usual.wrong / usual.correct)} of each question's marks`),
+    idle: exam.skips ? `${formatScore(exam.skips.marks)} for each one after ${exam.skips.free}` : '',
   };
   return (
     <Block title="Where your marks went" note="Start at full marks and follow each loss down to your score.">

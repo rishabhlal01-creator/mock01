@@ -91,7 +91,7 @@ function Hero({ exam, latest }: { exam: ExamConfig; latest?: Result }) {
                 {shownScore(latest, exam)} <span className="text-lg text-text-muted">/ {formatScore(score.max)}</span>
               </p>
               <p className="text-sm text-text-muted">
-                {marksOnly(latest) ? `Marks only${isNormalised(latest) ? ', normalised' : ''}` : `${formatPercent(score.accuracy)} accuracy · ${score.attempted} of ${score.total} attempted`}
+                {marksOnly(latest) ? `Marks only${isNormalised(latest, exam) ? ', normalised' : ''}` : `${formatPercent(score.accuracy)} accuracy · ${score.attempted} of ${score.total} attempted`}
               </p>
             </div>
           ) : (
@@ -174,12 +174,13 @@ function Dashboard({ exam, results, target }: { exam: ExamConfig; results: Resul
 function SectionTiles({ exam, results }: { exam: ExamConfig; results: Result[] }) {
   const totals = sectionTotals(results, exam).filter((t) => t.score.attempted > 0);
   if (totals.length === 0) return null;
-  const lowest = Math.min(...totals.map((t) => t.score.accuracy));
-  const focus = totals.length > 1 && lowest < 1 ? totals.find((t) => t.score.accuracy === lowest)?.sectionId : undefined;
+  const main = totals.filter((t) => !exam.sections.find((s) => s.id === t.sectionId)?.separate);
+  const lowest = Math.min(...main.map((t) => t.score.accuracy));
+  const focus = main.length > 1 && lowest < 1 ? main.find((t) => t.score.accuracy === lowest)?.sectionId : undefined;
   return (
     <Card className="flex animate-rise flex-col gap-5 p-4 sm:p-6">
       <h2 className="text-base font-normal">Accuracy by section</h2>
-      <ul className="grid grid-cols-4 gap-1 sm:gap-2">
+      <ul className="grid auto-cols-fr grid-flow-col gap-1 sm:gap-2">
         {exam.sections.map((s) => {
           const total = totals.find((t) => t.sectionId === s.id);
           const isFocus = s.id === focus;

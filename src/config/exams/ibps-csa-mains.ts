@@ -17,6 +17,8 @@ const QUARTER = -0.25;
 const spread = (marks: number, questions: number) => ({ correct: marks / questions, wrong: (marks / questions) * QUARTER });
 
 const about: About = {
+  paper: 'From IBPS. Pattern of 2026.',
+  topics: 'the 2023 to 2025 papers, out of 40 questions in each section',
   checked: '2026-12-24',
   sources: {
     handout: { name: 'IBPS Main exam handout, CSA-XVI (revised 21 Dec 2026)', url: 'https://www.ibps.in/index.php/information-handout-for-online-main-exam-for-crp-csa-xvi-english/' },
@@ -101,6 +103,9 @@ export const ibpsCsaMains: ExamConfig = {
   // Good attempts in 2025 were put at 43% to 65% of the paper.
   fullAttempt: 0.55,
   sectionCutoffs: true,
+  shortName: 'IBPS CSA',
+  scaled: true,
+  doubt: { source: 'From 2025 paper analysis, not official', what: 'some questions carry 2 marks and some 1' },
   guided: true,
   targetNote: 'Last year’s cut-off for your state and category is a rough guide.',
   realExamNote: 'IBPS shares scores only after allotment, and they are normalised. Until then, use your attempts and your best estimate of right answers. Once you have the scorecard, choose “Only marks” below.',

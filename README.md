@@ -2,11 +2,11 @@
 
 A free, open-source tool that shows you where you lost marks and what to study next. Take a mock on any platform, or the real exam, then add your result here.
 
-- Exams: **SSC CGL Tier 1** and **IBPS CSA (Clerk) Mains**. Switch at the top of the page; each keeps its own results, target and plan. More can be added in one config file.
+- Exams: **SSC CGL Tier 1**, **IBPS CSA (Clerk) Mains**, **XAT** and **CAT**. Switch at the top of the page; each keeps its own results, target and plan. More can be added in one config file.
 - No backend, login, paid APIs or trackers. Results stay in your browser (IndexedDB).
 - Works offline and can be installed like an app.
 
-> Not affiliated with the Staff Selection Commission, IBPS or any test platform.
+> Not affiliated with the Staff Selection Commission, IBPS, XLRI, the IIMs or any test platform.
 
 ## What you can add
 
@@ -20,10 +20,14 @@ Rank, percentile, time and guesses are optional.
 
 In IBPS CSA Mains, some questions carry 2 marks and some 1. Right and wrong answers then give only an estimate, and the app says so. Add your marks for the exact score. You can also enter marks and attempts, or only marks from a scorecard. The report then says what can't be known.
 
+In XAT, each question left blank after the first 12 takes away 0.10, counted across the three main sections. The app works this out for you. General Knowledge has its own part of the report, since it doesn't count towards the score or percentile.
+
+In CAT, a wrong typed answer costs nothing and a wrong multiple-choice answer costs 1. Right and wrong alone give an estimate with a range. Add your marks, or mark your answers against a key with question numbers, for the exact score.
+
 Four ways to fill the form faster. Each only fills it in: you check the numbers before saving.
 
 - **Upload photo or PDF:** choose screenshots, photos or a PDF of your result. They are read in your browser and never uploaded. Clear screenshots work best; numbers that can't be read are left blank.
-- **Paste result page:** copy the text of any platform's result page (or the text in a screenshot) and paste it. The overall numbers are read. In IBPS CSA Mains, each section is read too when the page names it.
+- **Paste result page:** copy the text of any platform's result page (or the text in a screenshot) and paste it. The overall numbers are read. Except in SSC CGL, each section is read too when the page names it.
 - **Mark my answers:** paste your answers and the answer key, for the whole test or one section. Then tag the mistakes with topics if you like.
 - **Spreadsheet:** download a CSV template (counts by topic, or one row per question), fill it in, and choose the file.
 
@@ -33,7 +37,8 @@ Four ways to fill the form faster. Each only fills it in: you check the numbers 
 - **Study plan:** set your exam date and hours. Topics come in order of marks at stake (how often asked × what you lose), a few a week, each with four steps to tick: learn, practise, timed set, revise. The last weeks are for revision and full mocks. Update it after new results; ticks are kept.
 - **Several mocks at once:** type them, choose one photo or PDF for each, or fill a spreadsheet with a row for each. Progress then shows what they say together (rising or falling, weakest section, attempts against score, topics missed again and again) and puts them side by side.
 - **Progress:** score, accuracy and attempts over time, each section over time, topics that moved, marks lost by topic across tests, and platforms compared.
-- **IBPS CSA Mains only:** official 2025 cut-offs by state and category, a check on each section, good attempts in recent papers, time advice, what to attempt first, a plan for each day, and an "About this exam" page with sources.
+- **IBPS CSA Mains, XAT and CAT:** good attempts in recent papers, time advice, what to attempt first, a plan for each day, and an "About this exam" page with sources.
+- **Cut-offs:** official 2025 IBPS cut-offs by state and category; XLRI's official 2025 percentiles for XAT; official minimum percentiles of five IIMs for CAT 2026. For XAT and CAT you can also see about how many marks a percentile took in 2026, which is an estimate from coaching sites.
 - **Backup and restore:** a file with everything, for a new phone or browser.
 
 ## Run it
@@ -58,6 +63,7 @@ Everything is in `src/engine/`, in plain TypeScript with tests.
 
 - **Different marks in one section:** without your marks, each question counts as the section's average. The report shows how low and how high the score could really be. With your marks, the average is scaled so that all your mistakes explain exactly the marks you lost.
 - **Marks lost:** a skipped question loses its marks; a wrong one also loses the penalty (2 + 0.5 = 2.5 in SSC CGL).
+- **Percentiles:** entered ones come first. For a mock without them, marks are turned into an estimate by straight lines between the points in the exam's config. Below the lowest point the app says it can't tell. It never estimates from the scaled marks of a real scorecard.
 - **From marks to right and wrong:** marks and attempts together give one exact answer. If they don't, the form says the numbers can't both be right.
 - **The headline** (careful, rushed, basics, accuracy, strong) comes from accuracy and share attempted. The cut points are our judgement; they are at the top of `insights.ts`.
 - **Topic map:** a topic needs at least two misses and under 70% right to be "Fix first". One miss may be a slip.
@@ -81,9 +87,22 @@ Tests check every exam in the list. `ibps-csa-mains.ts` shows the optional parts
 
 - `groups`: how many questions in a section carry how many marks
 - `pattern` and `older`: past versions of the paper, for older tests
-- `sectionCutoffs`, `cutoffs` and `goodAttempts`
-- `guided`: order of attempt, time advice, section-wise pasting, a plan for each day, and a short revision plan in the last week
+- `sectionCutoffs`, `cutoffs` (marks) and `goodAttempts`
+- `guided`: order of attempt, time advice, section-wise pasting, a plan for each day, and a short revision plan in the last 10 days
 - `about`: the "About this exam" page. Every fact needs a source link; estimates and unverified points are listed apart
+
+`xat.ts` and `cat.ts` show the rest:
+
+- `skips`: a penalty for leaving too many questions
+- `separate`: a section kept out of the score, percentile and plan, with the reason
+- `sharedClock`: sections that share one time limit
+- `penalty` inside `groups`, and `penaltyVaries`: questions with the same marks but a different penalty
+- `calls` and `percentiles`: what institutes ask for, and about how many marks a percentile took
+
+### Update XAT and CAT each year
+
+- **XAT:** read the "Quick Overview" PDF on xatonline.in. The number of free skips changed from 8 to 12 for 2027. Put old numbers in `older`.
+- **CAT:** the pattern here is from five analyses that agree, not from the official bulletin, which could not be read automatically. Check it against the bulletin on iimcat.ac.in, then update `calls` from each IIM's admission policy.
 
 ### Update IBPS CSA Mains each year
 

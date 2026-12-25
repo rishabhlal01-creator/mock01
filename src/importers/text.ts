@@ -1,4 +1,4 @@
-import { fullMarks, oneMarking, sectionMarks } from '../engine/score';
+import { fullMarks, mainSections, oneMarking, sectionMarks } from '../engine/score';
 import { OVERALL, type ExamConfig, type SectionConfig } from '../engine/types';
 import { sectionNamed } from './sheet';
 import { fail, type Imported, type ImportResult } from './types';
@@ -86,14 +86,17 @@ export const COLUMNS: [keyof Part | 'skipped' | 'attempted', RegExp][] = [
   ['skipped', /^(skipped|un-?attempted|not attempted|un-?answered|left)( questions?)?$/i],
   ['attempted', /^attempted( questions?)?$/i],
   ['marks', /^(your |total )?(score|marks)( obtained| scored)?$/i],
+  ['percentile', /^(sectional )?percentile$/i],
   ['minutes', /^(your )?time( taken| spent| used)?( \(?min(ute)?s?\)?)?$/i],
   ['total', /^((total|no\.? of|number of) )?questions?$/i],
 ];
 
+/** The heading of the column with section names. */
+export const isHead = (cell: string) => /^(sections?|subjects?|section name|tests?)$/i.test(cell);
+
 /** Reads a table with a row for each section, whether cells are separated by tabs or were copied one to a line. */
 function readTable(text: string, exam: ExamConfig): Map<SectionConfig, Partial<Record<(typeof COLUMNS)[number][0], string>>> {
   const out: ReturnType<typeof readTable> = new Map();
-  const isHead = (cell: string) => /^(sections?|subjects?|section name|tests?)$/i.test(cell);
   const lines = text.split('\n').map((l) => l.split(/\t|\||\s{2,}/).map((c) => c.trim()));
   const flat = lines.flat().filter(Boolean);
   const row = lines.findIndex((l) => l.length > 2 && isHead(l[0]));
@@ -122,7 +125,7 @@ function readSections(text: string, exam: ExamConfig): Record<string, Part> {
     const skipped = whole(c.skipped);
     const total = whole(c.total) ?? (skipped === undefined ? section.questionCount : right + wrong + skipped);
     const score = /^[-−]?\d+(\.\d+)?/.exec(c.marks ?? '')?.[0].replace('−', '-');
-    found[section.id] = { total, right, wrong, ...(score !== undefined && { marks: Number(score) }), minutes: minutesIn(`time taken ${/^\d+(\.\d+)?$/.test(c.minutes ?? '') ? `${c.minutes} min` : c.minutes}`) };
+    found[section.id] = { total, right, wrong, ...(score !== undefined && !oneMarking(exam) && { marks: Number(score) }), ...(Number(c.percentile) >= 0 && c.percentile && { percentile: Number(c.percentile) }), minutes: minutesIn(`time taken ${/^\d+(\.\d+)?$/.test(c.minutes ?? '') ? `${c.minutes} min` : c.minutes}`) };
   }
   if (Object.keys(found).length > 0) return found;
 
@@ -135,14 +138,21 @@ function readSections(text: string, exam: ExamConfig): Record<string, Part> {
     const best = readCounts(block);
     // More answers than the section has questions: these are the whole test's numbers.
     if (!best || section.id in found || Math.max(best.total ?? 0, best.right + best.wrong) > 1.5 * section.questionCount) return;
-    const marks = scoreIn(block, sectionMarks(section));
+    const marks = oneMarking(exam) ? undefined : scoreIn(block, sectionMarks(section));
     found[section.id] = { total: best.total ?? section.questionCount, right: best.right, wrong: best.wrong, ...(marks !== undefined && { marks }), minutes: minutesIn(block) };
   });
   return found;
 }
 
+/** The percentile in a table's row for the whole test. */
+function overallPercentile(text: string): string | undefined {
+  const lines = text.split('\n').map((l) => l.split(/\t|\||\s{2,}/).map((c) => c.trim()));
+  const at = lines.map((l) => l.findIndex((c) => /^(sectional )?percentile$/i.test(c))).find((i) => i > 0) ?? -1;
+  return /^\d{1,3}(\.\d+)?/.exec(lines.find((l) => /^(overall|total|whole test)$/i.test(l[0]))?.[at] ?? '')?.[0];
+}
+
 export function readResultText(input: string, exam: ExamConfig): ImportResult {
-  const questions = exam.sections.reduce((n, s) => n + s.questionCount, 0);
+  const questions = mainSections(exam).reduce((n, s) => n + s.questionCount, 0);
   const text = input.replace(/\u00a0/g, ' ').replace(/\r/g, '').slice(0, 20_000);
   if (!text.trim()) return fail('Paste the text of your result page first');
 
@@ -163,7 +173,9 @@ export function readResultText(input: string, exam: ExamConfig): ImportResult {
 
   const rank = /rank[^\d]{0,30}(\d[\d,]*)(?:\s*(?:\/|out of|of)\s*(\d[\d,]*))?/i.exec(text);
   const takers = rank?.[2] ?? /out of\s+(\d[\d,]*)\s+(?:test[- ]?takers|students|candidates)/i.exec(text)?.[1];
-  const percentile = /(\d{1,3}(?:\.\d+)?)\s*(?:%\s*ile|percentile)/i.exec(text)?.[1] ?? /percentile[^\d]{0,12}(\d{1,3}(?:\.\d+)?)/i.exec(text)?.[1];
+  // In a table, the number after the heading "Percentile" belongs to the first section.
+  const tabled = Object.values(parts).some((p) => p.percentile !== undefined);
+  const percentile = tabled ? overallPercentile(text) : /(\d{1,3}(?:\.\d+)?)\s*(?:%\s*ile|percentile)/i.exec(text)?.[1] ?? /percentile[^\d]{0,12}(\d{1,3}(?:\.\d+)?)/i.exec(text)?.[1];
   const int = (s: string | undefined) => (s ? Number(s.replace(/,/g, '')) : undefined);
   const pct = percentile !== undefined && Number(percentile) <= 100 ? Number(percentile) : undefined;
 

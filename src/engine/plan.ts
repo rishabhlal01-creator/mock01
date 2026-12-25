@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from './dates';
 import { lostMarks } from './insights';
-import { minutesAllowed } from './score';
+import { mainSections, minutesAllowed } from './score';
 import { OVERALL, type ExamConfig, type Result, type Topic } from './types';
 
 export const STEPS = ['learn', 'practise', 'timed', 'revise'] as const;
@@ -60,7 +60,8 @@ const WORTH_IT = 1; // marks per paper below which a topic is left alone
 const DEFAULT_WEEKS = 8;
 const MAX_WEEKS = 26;
 const TOPIC_HOURS_A_WEEK = 4; // spread a big topic over weeks; long single stretches don't stick
-const SITTING_HOURS = 2; // most on one topic in a day, and in a guided exam's last week
+const LAST_DAYS = 10; // from here on, a guided exam's plan is revision only
+const SITTING_HOURS = 2; // most on one topic in a day, and in all during those last days
 const LEAST_SHARE = 0.4; // when time is short, topics shrink to this share of their full hours
 
 /** Hours for one full mock: the paper itself, plus an hour to go through it. */
@@ -73,7 +74,7 @@ const mockHours = (exam: ExamConfig) => Math.max(1, Math.round(minutesAllowed(OV
  */
 export function priorities(results: Result[], exam: ExamConfig): Priority[] {
   const recent = [...results].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-  return exam.sections
+  return mainSections(exam)
     .flatMap((section) => {
       const m = section.marking;
       const parts = recent.flatMap((r) => r.sections.filter((s) => s.sectionId === section.id && s.basis !== 'marks')).slice(0, RECENT);
@@ -122,8 +123,8 @@ export function priorities(results: Result[], exam: ExamConfig): Priority[] {
     .sort((a, b) => b.stake - a.stake || a.topicId.localeCompare(b.topicId));
 }
 
-/** The last week before a guided exam: revision of what is worth most, not a course. */
-export const isShort = (exam: ExamConfig, prefs: PlanPrefs, start: string): boolean => Boolean(exam.guided && prefs.examDate) && weeksUntil(start, prefs.examDate) === 1;
+/** The last days before a guided exam: revision of what is worth most, not a course. */
+export const isShort = (exam: ExamConfig, prefs: PlanPrefs, start: string): boolean => Boolean(exam.guided && prefs.examDate && daysBetween(start, prefs.examDate) <= LAST_DAYS);
 
 /** The steps a plan asks for: with days to go, there is only time to test and reread. */
 export const stepsOf = (plan: StudyPlan, exam: ExamConfig): readonly Step[] => (isShort(exam, plan.prefs, plan.start) ? ['timed', 'revise'] : STEPS);
@@ -154,18 +155,20 @@ export function buildPlan(
   const finalWeeks = count < 2 ? 0 : count < 5 ? 1 : Math.min(4, Math.round(count * 0.2));
   const mock = mockHours(exam);
   const short = isShort(exam, prefs, start);
-  // In a guided exam's last week, count only the days that are left.
-  const days = short ? Math.min(prefs.daysPerWeek, Math.max(1, daysBetween(start, prefs.examDate!))) : prefs.daysPerWeek;
-  const perWeek = Math.max(1, Math.floor(prefs.hoursPerDay * days));
+  // In a guided exam, the week of the exam has only the days before it.
+  const daysIn = (i: number) => (exam.guided && prefs.examDate ? Math.min(prefs.daysPerWeek, Math.max(1, daysBetween(start, prefs.examDate) - 7 * i)) : prefs.daysPerWeek);
+  const hoursIn = (i: number) => Math.max(1, Math.floor(prefs.hoursPerDay * daysIn(i)));
 
   const weeks = Array.from({ length: count }, (_, i): PlanWeek => {
     const base = { start: addDays(start, i * 7), items: [] };
-    if (i >= count - finalWeeks) return { ...base, kind: 'final', ...finalMix(perWeek, mock) };
+    const perWeek = hoursIn(i);
+    // The day before the exam is for revision, never for a mock.
+    if (i >= count - finalWeeks) return { ...base, kind: 'final', ...(daysIn(i) === 1 ? { mocks: 0, reviseHours: perWeek } : finalMix(perWeek, mock)) };
     // A mock every week, or every second week when hours are few.
     const mocks = perWeek >= mock * 3 || (perWeek >= mock * 2 && i % 2 === 1) ? 1 : 0;
     return { ...base, kind: 'study', mocks, reviseHours: i > 0 && perWeek >= 6 ? Math.max(1, Math.round(perWeek * 0.15)) : 0 };
   });
-  const free = (w: PlanWeek) => Math.max(1, perWeek - w.mocks * mock - w.reviseHours);
+  const free = (w: PlanWeek) => Math.max(1, hoursIn(weeks.indexOf(w)) - w.mocks * mock - w.reviseHours);
 
   // Short on time: a few good hours on more topics beat many hours on a few.
   const available = weeks.reduce((n, w) => n + (w.kind === 'study' ? free(w) : 0), 0);
@@ -174,10 +177,11 @@ export function buildPlan(
   const most = short ? SITTING_HOURS : Infinity;
   const queue = all.map((p) => ({ ...p, left: Math.min(most, Math.max(2, Math.round(p.hours * share))) }));
 
-  for (const week of weeks) {
+  for (const [i, week] of weeks.entries()) {
     if (week.kind === 'final') continue;
     if (queue.length === 0) {
       // Topics done early: steady practice until the final stretch.
+      const perWeek = hoursIn(i);
       const mix = finalMix(perWeek, mock);
       const mocks = Math.min(2, mix.mocks);
       Object.assign(week, { kind: 'final', mocks, reviseHours: Math.max(1, perWeek - mocks * mock) });

@@ -1,4 +1,4 @@
-import { fromMarks, markingOf, marksOnly, marksRange, oneMarking, rightRange, withPattern } from './score';
+import { fromMarks, idlePenalty, mainSections, markingOf, marksOnly, marksRange, oneMarking, rightRange, sectionMarks, withPattern } from './score';
 import { OVERALL, type ExamConfig, type Result, type SectionResult } from './types';
 
 /** Form values are kept as typed text, so half-finished input is never lost or "corrected". */
@@ -7,6 +7,7 @@ export interface SectionDraft {
   right: string;
   wrong: string;
   marks: string;
+  percentile: string;
   attempted: string;
   minutes: string;
 }
@@ -46,8 +47,8 @@ export function today(now = new Date()): string {
 /** A blank form for the exam, in one version of its paper. */
 export function emptyDraft(base: ExamConfig, pattern = base.pattern?.id ?? ''): Draft {
   const exam = withPattern(base, pattern);
-  const blank = (total: number): SectionDraft => ({ total: String(total), right: '', wrong: '', marks: '', attempted: '', minutes: '' });
-  const all = exam.sections.reduce((n, s) => n + s.questionCount, 0);
+  const blank = (total: number): SectionDraft => ({ total: String(total), right: '', wrong: '', marks: '', percentile: '', attempted: '', minutes: '' });
+  const all = mainSections(exam).reduce((n, s) => n + s.questionCount, 0);
   return {
     kind: 'mock',
     pattern,
@@ -76,6 +77,7 @@ export function draftFrom(r: Result, exam: ExamConfig): Draft {
       right: str(s.right),
       wrong: str(s.wrong),
       marks: str(s.marks ?? null),
+      percentile: str(s.percentile ?? null),
       attempted: s.basis === 'attempts' ? str(s.right + s.wrong) : '',
       minutes: str(s.minutes),
     };
@@ -123,7 +125,7 @@ export function readDraft(
 ): { errors: Errors; sections: SectionResult[]; fields: Omit<Result, 'id' | 'createdAt' | 'sections'> } {
   const exam = withPattern(base, d.pattern);
   const one = oneMarking(exam);
-  const method = one && d.method === 'only' ? 'counts' : d.method;
+  const method = !exam.guided && d.method === 'only' ? 'counts' : d.method;
   const errors: Errors = {};
   const count = (path: string, text: string): number | null => {
     const n = num(text);
@@ -146,14 +148,19 @@ export function readDraft(
     // A blank section was simply not part of this test.
     if (![...typed, s.minutes].some((v) => v.trim()) && !hasTopics) continue;
 
+    const percentile = num(s.percentile ?? '');
+    if (percentile !== null && !(percentile >= 0 && percentile <= 100)) errors[`${id}.percentile`] = 'Between 0 and 100';
+    const extra = percentile !== null && percentile >= 0 && percentile <= 100 ? { percentile } : {};
+
     if (method === 'only') {
       const marks = num(s.marks);
       const minutes = num(s.minutes);
-      const questions = id === OVERALL ? exam.sections.reduce((n, x) => n + x.questionCount, 0) : exam.sections.find((x) => x.id === id)!.questionCount;
-      const max = Math.round(questions * markingOf(id, exam).correct);
+      const parts = id === OVERALL ? mainSections(exam) : exam.sections.filter((x) => x.id === id);
+      const questions = parts.reduce((n, x) => n + x.questionCount, 0);
+      const max = parts.reduce((n, x) => n + sectionMarks(x), 0);
       if (marks === null || Number.isNaN(marks)) errors[`${id}.marks`] = marks === null ? 'Needed' : 'Use a number';
       else if (marks > max || marks < -max / 4) errors[`${id}.marks`] = `This section has ${max} marks`;
-      else sections.push({ sectionId: id, basis: 'marks', total: questions, right: 0, wrong: 0, marks, minutes: minutes && minutes > 0 && minutes <= 600 ? minutes : null, topics: [] });
+      else sections.push({ sectionId: id, ...extra, basis: 'marks', total: questions, right: 0, wrong: 0, marks, minutes: minutes && minutes > 0 && minutes <= 600 ? minutes : null, topics: [] });
       continue;
     }
 
@@ -175,7 +182,9 @@ export function readDraft(
       if (attempted === null && !errors[`${id}.attempted`]) errors[`${id}.attempted`] = 'Needed';
       if (marks !== null && !Number.isNaN(marks) && attempted !== null) {
         const range = one || total === null || attempted > total ? null : rightRange(id, marks, attempted, total, exam);
-        const found = one ? fromMarks(marks, attempted, one) : range && { right: range.best, wrong: attempted - range.best };
+        // A total already has the penalty for leaving too many taken off.
+        const idle = id === OVERALL && total !== null ? idlePenalty(total - attempted, exam) : 0;
+        const found = one ? fromMarks(marks + idle, attempted, markingOf(id, exam)) : range && { right: range.best, wrong: attempted - range.best };
         guessed = Boolean(range && range.from < range.to);
         if (found) ({ right, wrong } = found);
         else errors[`${id}.marks`] = `${s.marks} marks isn't possible from ${attempted} attempted. Check both numbers`;
@@ -212,7 +221,7 @@ export function readDraft(
         const placed = topics.reduce((n, t) => n + t[k], 0);
         if (have.skipped >= 0 && placed > have[k]) errors[`topics.${id}`] ??= `Topics add up to ${placed} ${k}, but this section has ${have[k]}`;
       }
-      sections.push({ sectionId: id, ...(guessed && { basis: 'attempts' as const }), total, right, wrong, ...(scored !== null && !Number.isNaN(scored) && { marks: scored }), minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
+      sections.push({ sectionId: id, ...extra, ...(guessed && { basis: 'attempts' as const }), total, right, wrong, ...(scored !== null && !Number.isNaN(scored) && { marks: scored }), minutes: minutes !== null && minutes > 0 ? minutes : null, topics });
     }
   }
   if (sections.length === 0 && Object.keys(errors).length === 0) {

@@ -232,7 +232,7 @@ describe('choosing IBPS CSA Mains', () => {
     await saveResult({ ...ibpsSample, id: 'i1', name: 'My bank mock' });
     all('/');
     expect(await screen.findByRole('heading', { name: 'My SSC mock' })).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'IBPS CSA Mains' }));
+    await user.click(screen.getByRole('radio', { name: 'IBPS CSA' }));
     expect(screen.getByRole('heading', { name: 'My bank mock' })).toBeInTheDocument();
     expect(screen.queryByText('My SSC mock')).toBeNull();
     expect(screen.getByRole('link', { name: 'About this exam' })).toBeInTheDocument();
@@ -294,10 +294,10 @@ describe('choosing IBPS CSA Mains', () => {
     const user = userEvent.setup();
     all('/add');
     await user.type(screen.getAllByLabelText('Right')[0], '18');
-    await user.click(screen.getByRole('radio', { name: 'IBPS CSA Mains' }));
+    await user.click(screen.getByRole('radio', { name: 'IBPS CSA' }));
     expect(screen.getAllByLabelText('Right')[0]).toHaveValue('');
     await user.type(screen.getAllByLabelText('Right')[0], '9');
-    await user.click(screen.getByRole('radio', { name: 'SSC CGL Tier 1' }));
+    await user.click(screen.getByRole('radio', { name: 'SSC CGL' }));
     expect(screen.getAllByLabelText('Right')[0]).toHaveValue('18');
   });
 

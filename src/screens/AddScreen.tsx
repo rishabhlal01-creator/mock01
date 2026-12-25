@@ -22,11 +22,11 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/State';
 
 /** Shown where questions carry different marks, so each kind of number tells something else. */
-const METHOD_NOTE: Record<Draft['method'], string> = {
-  counts: 'Some questions carry 2 marks and some 1, so add your marks too if your result page shows them. Without them the score is an estimate.',
+const methodNote = ({ doubt }: ExamConfig): Record<Draft['method'], string> => ({
+  counts: doubt ? `${doubt.what[0].toUpperCase()}${doubt.what.slice(1)}, so add your marks too if your result page shows them. Without them the score is an estimate.` : '',
   marks: 'Right and wrong are worked out as closely as your marks allow. If you know them, use “Right and wrong” instead.',
   only: 'For a scorecard that shows nothing but marks. You will see your score and section cut-offs, but not accuracy, attempts or weak topics.',
-};
+});
 
 /** What was typed but not saved yet, for each exam, so a refresh or a switch loses nothing. */
 const keptKey = (exam: ExamConfig) => (exam === exams[0] ? 'unsaved-result' : `unsaved-result:${exam.id}`);
@@ -261,11 +261,11 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
                 options={[
                   { value: 'counts', label: 'Right and wrong' },
                   { value: 'marks', label: one ? 'Marks' : 'Marks and attempts' },
-                  ...(one ? [] : [{ value: 'only' as const, label: 'Only marks' }]),
+                  ...(exam.guided ? [{ value: 'only' as const, label: 'Only marks' }] : []),
                 ]}
               />
             </div>
-            {!one && <p className="text-sm text-text-muted">{METHOD_NOTE[draft.method]}</p>}
+            {(!one || draft.method === 'only') && <p className="text-sm text-text-muted">{methodNote(exam)[draft.method]}</p>}
             {shown.sections && (
               <p role="alert" tabIndex={-1} className="rounded-sm bg-danger-subtle px-3 py-2 text-sm text-danger">
                 {shown.sections}.
@@ -282,7 +282,11 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
                 return (
                   <fieldset key={id} className="min-w-0 py-5 first:pt-0 last:pb-0">
                     <legend className="float-left mb-3 w-full text-base font-medium">{section?.name ?? 'Whole test'}</legend>
-                    <div className={cn('clear-both grid grid-cols-2 gap-3', !one && draft.method === 'counts' ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
+                    {section?.separate && <p className="clear-both mb-3 text-sm text-text-muted">{section.separate}</p>}
+                    {id === OVERALL && paper.sections.some((x) => x.separate) && (
+                      <p className="clear-both mb-3 text-sm text-text-muted">Without {paper.sections.filter((x) => x.separate).map((x) => x.name).join(' and ')}, which doesn't count here.</p>
+                    )}
+                    <div className={cn('clear-both grid grid-cols-2 gap-3', exam.calls ? 'sm:grid-cols-3' : !one && draft.method === 'counts' ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
                       {draft.method === 'only' ? (
                         field('marks', 'Marks', `of ${full}`)
                       ) : draft.method === 'counts' ? (
@@ -297,14 +301,16 @@ function Form({ exam, existing }: { exam: ExamConfig; existing?: Result }) {
                           {field('attempted', 'Attempted')}
                         </>
                       )}
-                      {field('minutes', 'Minutes used', `of ${minutesAllowed(id, paper)}`)}
+                      {exam.calls && section && !section.separate && field('percentile', 'Percentile')}
+                      {field('minutes', 'Minutes used', `${exam.sharedClock?.sections.includes(id) ? 'about' : 'of'} ${minutesAllowed(id, paper)}`)}
                       {draft.method !== 'only' && field('total', 'Questions')}
                     </div>
                   </fieldset>
                 );
               })}
             </div>
-            <p className="text-xs text-text-subtle">{draft.method === 'only' ? 'Minutes are optional.' : `Skipped and unseen questions are worked out for you. Minutes${!one && draft.method === 'counts' ? ' and marks' : ''} are optional.`}</p>
+            <p className="text-xs text-text-subtle">{draft.method === 'only' ? `Minutes${exam.calls ? ' and percentiles' : ''} are optional.` : `Skipped and unseen questions are worked out for you. Minutes${!one && draft.method === 'counts' ? ' and marks' : ''}${exam.calls ? ' and percentiles' : ''} are optional.`}
+              {exam.calls && ' Your total percentile goes under More details.'}</p>
           </Block>
 
           {withTopics.length > 0 && (

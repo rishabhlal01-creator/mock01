@@ -12,6 +12,7 @@ const marking = { correct: 2, wrong: -0.5 };
 export const sscCglTier1: ExamConfig = {
   id: 'ssc-cgl-tier1',
   name: 'SSC CGL Tier 1',
+  shortName: 'SSC CGL',
   fullAttempt: 0.8,
   targetNote: 'Past cut-offs for your category and post are a good guide.',
   realExamNote: 'Use your raw marks from the answer key. Normalised marks can be different.',

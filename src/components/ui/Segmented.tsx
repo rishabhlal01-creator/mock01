@@ -34,6 +34,9 @@ export function Segmented<T extends string>({
       if (active) setThumb({ x: active.offsetLeft, width: active.offsetWidth });
     };
     place();
+    // On a narrow screen the row scrolls, so bring the chosen one into sight.
+    const active = el.querySelector<HTMLElement>('label:has(:checked)');
+    if (active) el.scrollLeft = active.offsetLeft + active.offsetWidth / 2 - el.clientWidth / 2;
     // Labels change size when the font loads, counts change or the screen resizes.
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(place);

@@ -210,7 +210,7 @@ describe('advice for this exam', () => {
   });
   it('gives time advice inside each section’s own limit', () => {
     const ga = exam.sections[0];
-    const at = (minutes: number | null, right: number, wrong: number) => timeAdvice({ sectionId: ga.id, total: 40, right, wrong, minutes, topics: [] }, ga);
+    const at = (minutes: number | null, right: number, wrong: number) => timeAdvice({ sectionId: ga.id, total: 40, right, wrong, minutes, topics: [] }, ga, exam);
     expect(at(15, 15, 5)).toBe('5 minutes of 20 unused. At your pace of 45 seconds each, that is 6 more questions.');
     expect(at(20, 12, 3)).toBe('You take 80 seconds a question. To attempt 25 in 20 minutes, aim for 48, or leave long sets sooner.');
     expect(at(20, 20, 6)).toContain('attempted enough');
@@ -251,7 +251,7 @@ describe('the form and imports', () => {
     expect([next.sections.reasoning.total, next.sections['quantitative-aptitude'].total, next.sections[OVERALL].total]).toEqual(['20', '50', '190']);
   });
   it('refuses marks these answers cannot give', () => {
-    const d = emptyDraft(exam);
+    const d = { ...emptyDraft(exam), date: day };
     d.sections.english = { ...d.sections.english, right: '25', wrong: '6', marks: '30' };
     expect(readDraft(d, exam, day).errors['english.marks']).toBe('25 right and 6 wrong give 23.5 marks');
     d.sections.english.marks = '23.5';
@@ -311,7 +311,7 @@ describe('the form and imports', () => {
     const { errors, sections, fields } = readDraft(d, exam, day);
     expect(errors).toEqual({});
     const card: Result = { ...fields, sections, id: 'card', createdAt: 1 };
-    expect([marksOnly(card), isNormalised(card), isNormalised({ ...card, kind: 'mock' })]).toEqual([true, true, false]);
+    expect([marksOnly(card), isNormalised(card, exam), isNormalised({ ...card, kind: 'mock' }, exam)]).toEqual([true, true, false]);
     expect(overall(card, exam)).toMatchObject({ score: 86, max: 200 });
     expect(areas(card, exam)).toEqual([]);
     expect(priorities([card], exam)).toEqual([]);

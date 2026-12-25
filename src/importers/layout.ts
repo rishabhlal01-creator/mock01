@@ -1,6 +1,7 @@
+import { mainSections } from '../engine/score';
 import type { ExamConfig } from '../engine/types';
 import { findSection } from './sheet';
-import { COLUMNS } from './text';
+import { COLUMNS, isHead } from './text';
 
 /** A piece of text and where it sits on the page, from a photo or a PDF. */
 export interface Word {
@@ -19,7 +20,8 @@ const isColumn = (c: Word) => COLUMNS.some(([, re]) => re.test(c.text));
 /** A slash is easily misread as a 1: "27140" next to "Correct" is 27/40. Only believed when it ends in a real question count. */
 function withSlash(value: string, exam: ExamConfig): string {
   const counts = exam.sections.map((s) => s.questionCount);
-  const total = [...counts, counts.reduce((a, b) => a + b, 0)].find((n) => new RegExp(`^\\d{1,3}1${n}$`).test(value) && Number(value.slice(0, -1 - String(n).length)) <= n);
+  const whole = mainSections(exam).reduce((n, s) => n + s.questionCount, 0);
+  const total = [...counts, whole].find((n) => new RegExp(`^\\d{1,3}1${n}$`).test(value) && Number(value.slice(0, -1 - String(n).length)) <= n);
   return total ? `${value.slice(0, -1 - String(total).length)}/${total}` : value;
 }
 
@@ -58,15 +60,17 @@ export function pageText(words: Word[], exam: ExamConfig): string {
 
   const inTable = new Set<Word[]>();
   rows.forEach((row, i) => {
-    const section = findSection(row[0].text, exam);
-    if (!section || row.filter(isValue).length < 2) return;
+    // The last row of a table is often the whole test.
+    const name = findSection(row[0].text, exam)?.name ?? /^(overall|total)$/i.exec(row[0].text)?.[0];
+    if (!name || row.filter(isValue).length < 2) return;
     const head = rows.slice(0, i).findLast((r) => r.filter(isColumn).length >= 2);
     if (!head) return;
-    const columns = head.filter((c) => mid(c) > row[0].x1);
+    // A short name such as "QA" ends before the middle of its own heading, so that heading is left out by name and by place.
+    const columns = head.filter((c) => mid(c) > row[0].x1 && !isHead(c.text) && c.x0 > row[0].x0 + (row[0].y1 - row[0].y0));
     if (!inTable.has(head)) lines.push(['Section', ...columns.map((c) => c.text)].join('\t'));
     inTable.add(head).add(row);
     const at = (c: Word) => row.slice(1).find((v) => columns.reduce((a, b) => (Math.abs(mid(b) - mid(v)) < Math.abs(mid(a) - mid(v)) ? b : a)) === c);
-    lines.push([section.name, ...columns.map((c) => withSlash(at(c)?.text ?? '', exam))].join('\t'));
+    lines.push([name, ...columns.map((c) => withSlash(at(c)?.text ?? '', exam))].join('\t'));
   });
 
   const cells = rows.filter((r) => !inTable.has(r)).flat();

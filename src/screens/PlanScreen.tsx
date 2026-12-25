@@ -203,6 +203,13 @@ function Plan({ exam, plan, results, onChange, onEdit, onRefresh }: { exam: Exam
             <p className="text-sm">{plan.leftOut.map((id) => findTopic(exam, id)?.topic.name).join(', ')}</p>
           </Block>
         )}
+        {exam.sections
+          .filter((s) => s.separate)
+          .map((s) => (
+            <p key={s.id} className="text-sm text-text-muted">
+              {s.name} isn't in this plan. {s.separate}
+            </p>
+          ))}
         {priorities(results, exam).length === 0 && <p className="text-sm text-text-muted">Nothing is costing you marks in your recent results. Keep taking mocks.</p>}
       </div>
     </AppShell>

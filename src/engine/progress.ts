@@ -1,4 +1,4 @@
-import { markingOf, marksOnly, overall, scoreOf, withPattern, type Score } from './score';
+import { mainSections, markingOf, marksOnly, overall, scoreOf, withPattern, type Score } from './score';
 import type { ExamConfig, Result } from './types';
 
 const byDate = (a: Result, b: Result) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
@@ -150,6 +150,7 @@ export function insights(results: Result[], exam: ExamConfig): { title: string; 
   if (high - low >= SWING) out.push({ title: 'Your results swing a lot', detail: `From ${pct(low)} in ${at(low)} to ${pct(high)} in ${at(high)}. Open both and see what you did differently: attempts, order or time.` });
 
   const sections = exam.sections.flatMap((s, i) => {
+    if (s.separate) return [];
     const values = rows.map((r) => r.values[3 + i]);
     const known = values.flatMap((v) => v ?? []);
     if (known.length < 2) return [];
@@ -177,7 +178,7 @@ export function insights(results: Result[], exam: ExamConfig): { title: string; 
   }
 
   // Topics that keep costing marks, among tests where that section's topics were entered.
-  const repeat = exam.sections
+  const repeat = mainSections(exam)
     .flatMap((s) => {
       const parts = rows.flatMap((r) => r.result.sections.filter((x) => x.sectionId === s.id && x.topics.length > 0));
       return s.topics.map((t) => ({ name: t.name, of: parts.length, missed: parts.filter((p) => p.topics.some((x) => x.topicId === t.id && x.wrong + x.skipped > 0)).length, perPaper: t.perPaper }));
